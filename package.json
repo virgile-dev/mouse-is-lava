@@ -1,0 +1,24 @@
+{
+  "name": "mouse-is-lava",
+  "private": true,
+  "version": "0.4.0",
+  "description": "La souris, c’est de la lave : un jeu pour apprendre les raccourcis clavier de Docs, dans le vrai éditeur BlockNote.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node tests/play-all.cjs out/test.html && node tests/leaderboard.cjs out/test.html"
+  },
+  "dependencies": {
+    "@blocknote/core": "0.57.0",
+    "@blocknote/mantine": "0.57.0",
+    "@blocknote/react": "0.57.0",
+    "@mantine/core": "9.8.0",
+    "@mantine/hooks": "9.8.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "playwright": "1.63.0"
+  }
+}
