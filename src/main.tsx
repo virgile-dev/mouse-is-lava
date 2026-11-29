@@ -500,6 +500,18 @@ function App() {
     lb.post({ name: name.trim(), levels, stars, done, ms: total, ...(d && d.n === day.n ? { daily: { n: d.n, ms: Math.round(d.ms), grid: d.grid } } : {}) });
   };
 
+  // Scores saved in this browser before the leaderboard existed (or on a
+  // visit where it could not be reached) are sent once, when this player
+  // has no row yet.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (synced.current || lb.status !== 'ready' || !lb.uid || lb.readOnly) return;
+    if (lb.rows.some((r) => r.id === lb.uid)) { synced.current = true; return; }
+    if (!name.trim() || (!Object.keys(results).length && !playedToday)) return;
+    synced.current = true;
+    pushScores(results, daily);
+  }, [lb.status, lb.uid, lb.readOnly, lb.rows, results, playedToday, daily, name]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const finish = useCallback(() => {
     const ms = performance.now() - t0.current + penalty.current;
     const c = clicksRef.current;
@@ -509,7 +521,7 @@ function App() {
       const better = !old || stars > old.stars || (stars === old.stars && ms < old.ms);
       const next = better ? { ...results, [run.level]: { ms, clicks: c, stars } } : results;
       store.set('lave2.results', next); setResults(next);
-      if (better) pushScores(next, daily);
+      pushScores(next, daily);
       setLast({ ms, clicks: c, stars, best: better, log: log.current, official: true });
     } else {
       // The first finished run of the day is the one that counts.
