@@ -1,5 +1,6 @@
 // Builds the game into one self-contained HTML page (out/souris-lave.html),
-// ready to publish as a claude.ai artifact, plus out/test.html for the tests.
+// ready to publish as a claude.ai artifact, out/site/index.html for GitHub
+// Pages, and out/test.html for the tests.
 // SHARE_URL (optional) is the public address used in challenge links.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'fs';
@@ -41,5 +42,9 @@ const page = `<title>La souris, c’est de la lave</title>
 `;
 mkdirSync('out', { recursive: true });
 writeFileSync('out/souris-lave.html', page);
-writeFileSync('out/test.html', `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${page}</body></html>`);
+// A complete HTML document, for the tests and for static hosting (GitHub Pages).
+const full = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${page}</body></html>`;
+writeFileSync('out/test.html', full);
+mkdirSync('out/site', { recursive: true });
+writeFileSync('out/site/index.html', full);
 console.log(`out/souris-lave.html: ${(page.length / 1e6).toFixed(2)} MB`);
