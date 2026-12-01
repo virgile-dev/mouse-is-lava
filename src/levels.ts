@@ -20,7 +20,12 @@ export type Mission = {
   /** Excluded from the daily challenge (needs the clipboard or a timed event). */
   noDaily?: boolean;
 };
-export type Level = { title: string; skills: string; par: number; missions: Mission[] };
+export type TrackId = 'partout' | 'docs';
+export type Level = { id: string; track: TrackId; title: string; skills: string; emoji: string; par: number; missions: Mission[] };
+export const TRACKS: { id: TrackId; title: string; lead: string }[] = [
+  { id: 'partout', title: 'Partout', lead: 'Les raccourcis qui marchent dans presque tous les éditeurs de texte, Docs compris.' },
+  { id: 'docs', title: 'Dans Docs', lead: 'Les raccourcis propres à Docs et à son éditeur BlockNote : blocs, titres, menu /, commentaires.' },
+];
 
 export const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 const o = (seq: Combo[], note?: string): Option => ({ seq, note });
@@ -28,11 +33,11 @@ const os = (pc: Option[], mac: Option[]) => () => (isMac ? mac : pc);
 const same = (opts: Option[]) => () => opts;
 
 // ---------- Content builders ----------
-type Part = string | [string];
+type Part = string | [string] | [string, 'bold'];
 const run = (p: Part) =>
   typeof p === 'string'
     ? { type: 'text', text: p, styles: {} }
-    : { type: 'text', text: p[0], styles: { backgroundColor: 'yellow' } };
+    : { type: 'text', text: p[0], styles: { backgroundColor: 'yellow', ...(p[1] === 'bold' ? { bold: true } : {}) } };
 const P = (...parts: Part[]) => ({ type: 'paragraph', content: parts.map(run) });
 const H = (level: number, text: string) => ({ type: 'heading', props: { level }, content: text });
 const LI = (text: string) => ({ type: 'bulletListItem', content: text });
@@ -75,6 +80,8 @@ function setCursor(ed: Ed, pos: number) {
 const cursorAtStartOf = (needle: string) => (ed: Ed) => { const f = find(ed, needle); if (f) setCursor(ed, f.tb.start); };
 const cursorAtEndOf = (needle: string) => (ed: Ed) => { const f = find(ed, needle); if (f) setCursor(ed, f.tb.end); };
 const cursorBefore = (needle: string) => (ed: Ed) => { const f = find(ed, needle); if (f) setCursor(ed, f.from); };
+const cursorAfter = (needle: string) => (ed: Ed) => { const f = find(ed, needle); if (f) setCursor(ed, f.to); };
+const blockText = (ed: Ed, start: string) => textOf(allBlocks(ed).find((b) => textOf(b).startsWith(start)));
 const hasStyle = (ed: Ed, word: string, style: string) =>
   allBlocks(ed).some((b) => Array.isArray(b.content) && b.content.some((c: any) => (c.text || '').includes(word) && c.styles?.[style]));
 const isType = (ed: Ed, text: string, type: string, props?: Record<string, unknown>) => {
@@ -95,7 +102,7 @@ const selectWord = (letter: string, extra?: string) =>
 
 export const LEVELS: Level[] = [
   {
-    title: 'Se déplacer', skills: 'Flèches, début et fin de ligne, mot à mot, haut et bas du document', par: 30,
+    id: 'p1', track: 'partout', title: 'Se déplacer', skills: 'Flèches, début et fin de ligne, mot à mot, haut et bas du document', emoji: '🧭', par: 30,
     missions: [
       { text: 'Descendez jusqu’à la ligne surlignée.',
         hint: same([o([['↓'], ['↓']])]),
@@ -124,32 +131,32 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    title: 'Sélectionner', skills: 'Maj + flèches, un mot, une ligne, un paragraphe, tout le document', par: 35,
+    id: 'p2', track: 'partout', title: 'Sélectionner', skills: 'Maj + flèches, un mot, plusieurs mots, jusqu’au bout ou au début de la ligne', emoji: '🖍️', par: 35,
     missions: [
       { text: 'Sélectionnez le mot surligné.',
         hint: os([o([['Shift', 'Mod', '→']])], [o([['Shift', 'Alt', '→']])]),
         doc: [P('Ce point est ', ['urgent'], ' pour jeudi.')], setup: cursorBefore('urgent'),
         check: (ed) => selText(ed).trim() === 'urgent' },
+      { text: 'Sélectionnez les trois mots surlignés.',
+        hint: os([o([['Shift', 'Mod', '→']], 'trois fois')], [o([['Shift', 'Alt', '→']], 'trois fois')]),
+        doc: [P('Merci de ', ['relire le compte'], ' rendu.')], setup: cursorBefore('relire'),
+        check: (ed) => selText(ed).trim() === 'relire le compte' },
       { text: 'Sélectionnez toute la ligne, du curseur jusqu’au bout.',
         hint: os([o([['Shift', 'End']])], [o([['Shift', 'Mod', '→']])]),
         doc: [P('Envoyer le compte rendu à toute l’équipe')], setup: cursorAtStartOf('Envoyer'),
         check: (ed) => selText(ed) === 'Envoyer le compte rendu à toute l’équipe' },
+      { text: 'Sélectionnez du curseur jusqu’au début de la ligne.',
+        hint: os([o([['Shift', 'Home']])], [o([['Shift', 'Mod', '←']])]),
+        doc: [P('Le comité se réunit jeudi à 10 h')], setup: cursorAtEndOf('Le comité'),
+        check: (ed) => selText(ed) === 'Le comité se réunit jeudi à 10 h' },
       { text: 'Sélectionnez les deux lignes surlignées, et seulement elles.',
         hint: same([o([['Shift', '↓'], ['Shift', 'End']])]),
         doc: [P(['Budget 2027']), P(['Recrutements']), P('Questions diverses')], setup: cursorAtStartOf('Budget 2027'),
         check: (ed) => { const t = selText(ed); return t.includes('Budget 2027') && t.includes('Recrutements') && !t.includes('Questions'); } },
-      { text: 'Sélectionnez tout le paragraphe du milieu.',
-        hint: same([o([['Mod', 'A']])]),
-        doc: threeParas, setup: (ed) => { const f = find(ed, 'Le recrutement'); if (f) setCursor(ed, f.from); },
-        check: (ed) => selText(ed) === PARA },
-      { text: 'Sélectionnez tout le document.',
-        hint: same([o([['Mod', 'A'], ['Mod', 'A']])]),
-        doc: threeParas, setup: (ed) => { const f = find(ed, 'Le recrutement'); if (f) setCursor(ed, f.from); },
-        check: (ed) => { const s = sel(ed); return s.from <= firstStart(ed) && s.to >= lastEnd(ed); } },
     ],
   },
   {
-    title: 'Mettre en forme', skills: 'Gras, italique, souligné, barré, code', par: 40,
+    id: 'p3', track: 'partout', title: 'Mettre en forme', skills: 'Gras, italique, souligné, et les retirer', emoji: '✍️', par: 30,
     missions: [
       { text: 'Mettez le mot surligné en gras.', hint: selectWord('B'),
         doc: [P('Ce point est ', ['urgent'], ' à traiter.')], setup: cursorBefore('urgent'),
@@ -160,17 +167,47 @@ export const LEVELS: Level[] = [
       { text: 'Soulignez le mot surligné.', hint: selectWord('U'),
         doc: [P('La présence est ', ['obligatoire'], ' jeudi.')], setup: cursorBefore('obligatoire'),
         check: (ed) => hasStyle(ed, 'obligatoire', 'underline') },
-      { text: 'Barrez le mot surligné.',
-        hint: os([o([['Shift', 'Mod', '→'], ['Mod', 'Shift', 'S']])], [o([['Shift', 'Alt', '→'], ['Mod', 'Shift', 'S']])]),
-        doc: [P('Le point 4 est ', ['annulé'], '.')], setup: cursorBefore('annulé'),
-        check: (ed) => hasStyle(ed, 'annulé', 'strike') },
-      { text: 'Formatez la commande surlignée en code.', hint: selectWord('E', 'sélectionnez les deux mots'),
-        doc: [P('Lancez ', ['npm install'], ' avant la démo.')], setup: cursorBefore('npm install'),
-        check: (ed) => hasStyle(ed, 'npm install', 'code') },
+      { text: 'Retirez le gras du mot surligné.', hint: selectWord('B'),
+        doc: [P('Ce point n’est plus ', ['urgent', 'bold'], ' du tout.')], setup: cursorBefore('urgent'),
+        check: (ed) => !!find(ed, 'urgent') && !hasStyle(ed, 'urgent', 'bold') },
     ],
   },
   {
-    title: 'Structurer', skills: 'Titres, listes, cases à cocher, retrait', par: 40,
+    id: 'p4', track: 'partout', title: 'Corriger', skills: 'Effacer un mot, annuler, rétablir, couper-coller', emoji: '🩹', par: 35,
+    missions: [
+      { text: 'Effacez le mot surligné, juste avant le curseur, d’un seul coup.',
+        hint: os([o([['Mod', 'Backspace']])], [o([['Alt', 'Backspace']])]),
+        doc: [P('Le budget est ', ['provisoirement'], ' validé.')], setup: cursorAfter('provisoirement'),
+        check: (ed) => { const t = blockText(ed, 'Le budget'); return !t.includes('provisoirement') && t.includes('Le budget est') && t.includes('validé.'); } },
+      { text: (s) => (s.sabotaged ? 'Le chat a marché sur le clavier 🐈 et effacé « Budget 2027 ». Annulez !' : 'Attendez… quelque chose se prépare.'),
+        hint: same([o([['Mod', 'Z']])]),
+        doc: [H(1, 'Comité de pilotage'), LI('Budget 2027'), LI('Recrutements'), LI('Planning')],
+        setup: cursorAtEndOf('Planning'),
+        sabotage: (ed) => { const b = byText(ed, 'Budget 2027'); if (b) ed.removeBlocks([b]); },
+        check: (ed, s) => s.sabotaged && !!byText(ed, 'Budget 2027') },
+      { text: 'Oups, « validé » vient d’être annulé. Rétablissez-le.',
+        hint: os([o([['Mod', 'Y']]), o([['Mod', 'Shift', 'Z']])], [o([['Mod', 'Shift', 'Z']])]),
+        doc: [P('Le budget 2027 est')],
+        setup: (ed) => {
+          const f = find(ed, 'Le budget'); if (!f) return;
+          const v = ed.prosemirrorView;
+          v.dispatch(v.state.tr.insertText(' validé', f.tb.end));
+          ed.undo(); setCursor(ed, find(ed, 'Le budget')!.tb.end);
+        },
+        check: (ed) => blockText(ed, 'Le budget').includes('validé') },
+      { text: 'Coupez la ligne surlignée et collez-la sur une nouvelle ligne tout en bas.',
+        hint: os([o([['Shift', 'End'], ['Mod', 'X'], ['Mod', 'End'], ['Enter'], ['Mod', 'V']])], [o([['Shift', 'Mod', '→'], ['Mod', 'X'], ['Mod', '↓'], ['Enter'], ['Mod', 'V']])]),
+        doc: [P(['Questions diverses']), P('Budget 2027'), P('Planning')],
+        noDaily: true,
+        setup: cursorAtStartOf('Questions diverses'),
+        check: (ed) => {
+          const t = topNonEmpty(ed);
+          return textOf(t[t.length - 1]) === 'Questions diverses' && allBlocks(ed).filter((b) => textOf(b).includes('Questions')).length === 1;
+        } },
+    ],
+  },
+  {
+    id: 'd1', track: 'docs', title: 'Structurer', skills: 'Titres, listes, cases à cocher, retrait', emoji: '🧱', par: 40,
     missions: [
       { text: 'Transformez la ligne en titre 1.',
         hint: same([o([['#'], ['Space']]), o([['Mod', 'Alt', '1']])]),
@@ -199,8 +236,16 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    title: 'Réorganiser', skills: 'Déplacer un bloc, annuler, couper-coller', par: 40,
+    id: 'd2', track: 'docs', title: 'Blocs', skills: 'Sélectionner un bloc ou tout le document, déplacer un bloc', emoji: '🔀', par: 30,
     missions: [
+      { text: 'Sélectionnez tout le paragraphe du milieu.',
+        hint: same([o([['Mod', 'A']])]),
+        doc: threeParas, setup: (ed) => { const f = find(ed, 'Le recrutement'); if (f) setCursor(ed, f.from); },
+        check: (ed) => selText(ed) === PARA },
+      { text: 'Sélectionnez tout le document.',
+        hint: same([o([['Mod', 'A'], ['Mod', 'A']])]),
+        doc: threeParas, setup: (ed) => { const f = find(ed, 'Le recrutement'); if (f) setCursor(ed, f.from); },
+        check: (ed) => { const s = sel(ed); return s.from <= firstStart(ed) && s.to >= lastEnd(ed); } },
       { text: 'Descendez « Questions diverses » tout en bas.',
         hint: same([o([['Mod', 'Shift', '↓']], 'plusieurs fois')]),
         doc: [H(1, 'Comité de pilotage'), P('Questions diverses'), P('Budget 2027'), P('Recrutements'), P('Planning')],
@@ -211,26 +256,18 @@ export const LEVELS: Level[] = [
         doc: [P('Budget 2027'), P('Planning'), P('Ordre du jour')],
         setup: cursorAtEndOf('Ordre du jour'),
         check: (ed) => textOf(ed.document[0]) === 'Ordre du jour' },
-      { text: (s) => (s.sabotaged ? 'Le chat a marché sur le clavier 🐈 et effacé « Budget 2027 ». Annulez !' : 'Attendez… quelque chose se prépare.'),
-        hint: same([o([['Mod', 'Z']])]),
-        doc: [H(1, 'Comité de pilotage'), LI('Budget 2027'), LI('Recrutements'), LI('Planning')],
-        setup: cursorAtEndOf('Planning'),
-        sabotage: (ed) => { const b = byText(ed, 'Budget 2027'); if (b) ed.removeBlocks([b]); },
-        check: (ed, s) => s.sabotaged && !!byText(ed, 'Budget 2027') },
-      { text: 'Coupez la ligne surlignée et collez-la sur une nouvelle ligne tout en bas.',
-        hint: same([o([['Mod', 'A'], ['Mod', 'X'], ['Mod', 'End'], ['Enter'], ['Mod', 'V']]), o([['Mod', 'Shift', '↓']], 'plusieurs fois')]),
-        doc: [P(['Questions diverses']), P('Budget 2027'), P('Planning')],
-        noDaily: true,
-        setup: cursorAtEndOf('Questions diverses'),
-        check: (ed) => {
-          const t = topNonEmpty(ed);
-          return textOf(t[t.length - 1]) === 'Questions diverses' && allBlocks(ed).filter((b) => textOf(b).includes('Questions')).length === 1;
-        } },
     ],
   },
   {
-    title: 'Commandes', skills: 'Menu /, émojis, tableaux, blocs de code', par: 40,
+    id: 'd3', track: 'docs', title: 'Commandes', skills: 'Barré, code, menu /, émojis, tableaux, blocs de code', emoji: '⚡', par: 50,
     missions: [
+      { text: 'Barrez le mot surligné.',
+        hint: os([o([['Shift', 'Mod', '→'], ['Mod', 'Shift', 'S']])], [o([['Shift', 'Alt', '→'], ['Mod', 'Shift', 'S']])]),
+        doc: [P('Le point 4 est ', ['annulé'], '.')], setup: cursorBefore('annulé'),
+        check: (ed) => hasStyle(ed, 'annulé', 'strike') },
+      { text: 'Formatez la commande surlignée en code.', hint: selectWord('E', 'sélectionnez les deux mots'),
+        doc: [P('Lancez ', ['npm install'], ' avant la démo.')], setup: cursorBefore('npm install'),
+        check: (ed) => hasStyle(ed, 'npm install', 'code') },
       { text: 'Sur la ligne vide, insérez une citation avec le menu /.',
         hint: same([o([['/'], ['citation'], ['Enter']])]),
         doc: [H(1, 'Comité de pilotage'), P('')], setup: (ed) => { const tb = textblocks(ed); setCursor(ed, tb[1].start); },
@@ -250,7 +287,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    title: 'Commenter', skills: 'Créer un commentaire, répondre, publier', par: 45,
+    id: 'd4', track: 'docs', title: 'Commenter', skills: 'Créer un commentaire, répondre, publier', emoji: '💬', par: 45,
     missions: [
       { text: 'Commentez « 12 000 € » : sélectionnez-le, cliquez sur 💬 (clic offert), écrivez, publiez.',
         hint: os([o([['Shift', 'Mod', '→']], 'jusqu’à €'), o([['clic 💬'], ['Mod', 'Enter']])], [o([['Shift', 'Alt', '→']], 'jusqu’à €'), o([['clic 💬'], ['Mod', 'Enter']])]),

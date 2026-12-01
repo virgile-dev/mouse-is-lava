@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node tests/play-all.cjs out/test.html && node tests/leaderboard.cjs out/test.html"
+    "test": "node build.mjs && node tests/play-all.cjs out/test.html"
   },
   "dependencies": {
     "@blocknote/core": "0.57.0",

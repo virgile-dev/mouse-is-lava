@@ -18,8 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { CAMILLE, LocalThreadStore, ME, avatar } from './comments';
-import { Entry, placeOf, rankDaily, rankGeneral, rankLevel, useLeaderboard } from './leaderboard';
-import { LEVELS, Mission, Option, isMac } from './levels';
+import { LEVELS, Level, Mission, Option, TRACKS, TrackId, isMac } from './levels';
 
 // ---------- Constants ----------
 const SHARE_URL = (window as any).__SHARE_URL__ || '';
@@ -63,13 +62,31 @@ function starsFor(ms: number, clicks: number, par: number) {
 }
 
 type Result = { ms: number; clicks: number; stars: number };
-type Results = Record<number, Result>;
-// Challenge links: #defi-<name>-<level | tout | j<day>>-<seconds or stars>
+/** Best result per level, keyed by level id (p1…p4, d1…d4). */
+type Results = Record<string, Result>;
+const resultOf = (results: Results, i: number) => results[LEVELS[i].id];
+const levelIndex = (id: string) => LEVELS.findIndex((l) => l.id === id);
+// Before the two tracks, levels were numbered 0 to 6. Old level 4 mixed
+// moving blocks (now "Blocs") with undo and cut-paste (now "Corriger").
+const LEGACY: string[][] = [['p1'], ['p2'], ['p3'], ['d1'], ['d2', 'p4'], ['d3'], ['d4']];
+function loadResults(): Results {
+  const now = store.get<Results>('lave3.results');
+  if (now) return now;
+  const old = store.get<Record<number, Result>>('lave2.results') || {};
+  const out: Results = {};
+  Object.entries(old).forEach(([k, r]) => (LEGACY[+k] || []).forEach((id) => { out[id] = r; }));
+  if (Object.keys(out).length) store.set('lave3.results', out);
+  return out;
+}
+// Challenge links: #defi-<name>-<level id | tout | j<day>>-<seconds or stars>.
+// Old links name a level by its old number (0 to 6).
 type Defi = { name: string; level: number | string; secs: number } | null;
 function readDefi(): Defi {
-  const m = /^#defi-([a-z0-9-]+?)-(\d|tout|j\d{1,4})-(\d{1,4})$/.exec(location.hash);
+  const m = /^#defi-([a-z0-9-]+?)-([pd]\d|\d|tout|j\d{1,4})-(\d{1,4})$/.exec(location.hash);
   if (!m) return null;
-  return { name: unslug(m[1]), level: /^\d$/.test(m[2]) ? +m[2] : m[2], secs: +m[3] };
+  const lv = /^[pd]\d$/.test(m[2]) ? levelIndex(m[2]) : /^\d$/.test(m[2]) ? levelIndex(LEGACY[+m[2]]?.[0] || '') : m[2];
+  if (lv === -1) return null;
+  return { name: unslug(m[1]), level: lv, secs: +m[3] };
 }
 const baseUrl = () => SHARE_URL || location.href.split('#')[0];
 
@@ -296,56 +313,6 @@ function ShareBox({ text, badge }: { text: string; badge: HTMLCanvasElement | nu
 }
 
 
-// ---------- Leaderboard panel ----------
-const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
-const medal = (n: number) => ['🥇', '🥈', '🥉'][n - 1] || ordinal(n);
-type LB = ReturnType<typeof useLeaderboard>;
-function Board({ lb, dayN }: { lb: LB; dayN: number }) {
-  const [tab, setTab] = useState<'jour' | 'general' | number>('jour');
-  const ranked = tab === 'jour' ? rankDaily(lb.rows, dayN) : tab === 'general' ? rankGeneral(lb.rows) : rankLevel(lb.rows, tab);
-  const mine = placeOf(ranked, lb.uid);
-  const shown: [number, Entry][] = ranked.slice(0, 10).map((r, i) => [i + 1, r]);
-  if (mine > 10) shown.push([mine, ranked[mine - 1]]);
-  const value = (r: Entry) => {
-    if (tab === 'jour') return <><span className="lb-grid">{r.daily!.grid}</span><span>{fmt(r.daily!.ms)}</span></>;
-    if (tab === 'general') return <><span className="stars">{r.stars} ★</span><span>{r.done}/{LEVELS.length} niv. · {fmt(r.ms)}</span></>;
-    const s = r.levels[tab]; return <><span className="stars">{starStr(s.stars)}</span><span>{fmt(s.ms)}</span></>;
-  };
-  const tabs: [typeof tab, string][] = [['jour', `Défi du jour #${dayN}`], ['general', 'Général'], ...LEVELS.map((_, i) => [i, `Niv. ${i}`] as [number, string])];
-  return (
-    <section className="lb" aria-labelledby="lb-title">
-      <div className="lb-head">
-        <h2 id="lb-title">Classement</h2>
-        {lb.status === 'ready' && <span className="small">{lb.rows.length} joueur{lb.rows.length > 1 ? 's' : ''}</span>}
-      </div>
-      {lb.status === 'off' ? (
-        <p className="small">Le classement s’affiche dans la page publiée, pour les personnes connectées qui y ont accès.</p>
-      ) : (
-        <>
-          <div className="lb-tabs" role="group" aria-label="Choisir un classement">
-            {tabs.map(([k, label]) => <button key={String(k)} type="button" className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>{label}</button>)}
-          </div>
-          {lb.status === 'loading' && <p className="small">Chargement du classement…</p>}
-          {lb.status === 'slow' && <p className="small">Le classement met du temps à répondre : il s’affichera dès qu’il sera joignable.</p>}
-          {lb.status === 'ready' && !ranked.length && <p className="small">Personne pour l’instant : soyez le premier à y figurer.</p>}
-          {!!shown.length && (
-            <ol className="lb-list">
-              {shown.map(([n, r]) => (
-                <li key={r.id} className={r.id === lb.uid ? 'me' : ''}>
-                  <span className="lb-rank">{medal(n)}</span>
-                  <span className="lb-name">{r.name}{r.id === lb.uid && <span className="you"> · vous</span>}</span>
-                  <span className="lb-val">{value(r)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {lb.readOnly && lb.status !== 'loading' && <p className="small">Votre accès permet de consulter le classement, pas d’y figurer : demandez à la personne qui vous a partagé la page un accès Contributeur.</p>}
-        </>
-      )}
-    </section>
-  );
-}
-
 // ---------- Daily challenge ----------
 // Same 6 missions for everyone on a given day, picked from the date alone.
 const DAILY_SIZE = 6;
@@ -380,13 +347,17 @@ type Run = { kind: 'level'; level: number } | { kind: 'daily' };
 type MissionLog = { clicks: number; hinted: boolean };
 const square = (m: MissionLog) => (m.clicks ? '🟥' : m.hinted ? '🟨' : '🟩');
 const missionLabel = (m: Mission) => (typeof m.text === 'function' ? 'Annuler la bêtise du chat' : m.text.replace(/\.$/, ''));
-const isUnlocked = (results: Results, i: number) => i === 0 || !!results[i - 1];
+// Each track unlocks in order; both tracks are open from the start.
+const prevInTrack = (i: number) => (i > 0 && LEVELS[i - 1].track === LEVELS[i].track ? i - 1 : -1);
+// A level with a score stays open (scores carried over from the old levels).
+const isUnlocked = (results: Results, i: number) => prevInTrack(i) < 0 || !!resultOf(results, prevInTrack(i)) || !!resultOf(results, i);
+const trackLevels = (t: TrackId) => LEVELS.map((lv, i) => [lv, i] as [Level, number]).filter(([lv]) => lv.track === t);
 
 function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [name, setName] = useState<string>(() => store.get<string>('lave2.name') || '');
   const [nameErr, setNameErr] = useState('');
-  const [results, setResults] = useState<Results>(() => store.get<Results>('lave2.results') || {});
+  const [results, setResults] = useState<Results>(loadResults);
   const [daily, setDaily] = useState<Daily | null>(() => store.get<Daily>('lave2.daily'));
   const [streak, setStreak] = useState<Streak>(() => store.get<Streak>('lave2.streak') || { last: 0, count: 0 });
   const [run, setRun] = useState<Run>({ kind: 'level', level: 0 });
@@ -402,7 +373,6 @@ function App() {
   const [badge, setBadge] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const defi = useMemo(readDefi, []);
   const day = useMemo(today, []);
-  const lb = useLeaderboard();
   const dailyPicked = useMemo(() => dailyMissions(day.key), [day.key]);
   const playedToday = daily?.n === day.n ? daily : null;
 
@@ -424,9 +394,10 @@ function App() {
   const missions: Mission[] = run.kind === 'level' ? LEVELS[run.level].missions : dailyPicked.map((p) => p.mission);
   const M = missions[mi];
   currentMission.current = screen === 'play' ? M : undefined;
-  const runTitle = run.kind === 'level' ? `Niveau ${run.level} · ${LEVELS[run.level].title}` : `Défi du jour #${day.n}`;
-  const allDone = LEVELS.every((_, i) => results[i]);
-  const totalStars = LEVELS.reduce((s, _, i) => s + (results[i]?.stars || 0), 0);
+  const runTitle = run.kind === 'level' ? `Niveau ${run.level + 1} · ${LEVELS[run.level].title}` : `Défi du jour #${day.n}`;
+  const allDone = LEVELS.every((_, i) => resultOf(results, i));
+  const starsIn = (idx: number[]) => idx.reduce((s, i) => s + (resultOf(results, i)?.stars || 0), 0);
+  const totalStars = starsIn(LEVELS.map((_, i) => i));
   const streakNow = streak.last >= day.n - 1 ? streak.count : 0;
 
   const showToast = (msg: string) => setToast({ msg, id: Date.now() });
@@ -477,7 +448,7 @@ function App() {
     const n = name.trim();
     if (!n) { setNameErr('Entrez votre prénom : il figurera sur votre badge.'); setScreen('home'); setTimeout(() => nameInput.current?.focus()); return; }
     if (next.kind === 'level' && !isUnlocked(results, next.level) && !(defi && defi.level === next.level)) {
-      showToast(`🔒 Terminez d’abord le niveau ${next.level - 1}.`); return;
+      showToast(`🔒 Terminez d’abord le niveau ${prevInTrack(next.level) + 1}.`); return;
     }
     store.set('lave2.name', n);
     setRun(next); setMi(0); setClicks(0); clicksRef.current = 0; missionClicks.current = 0; hinted.current = false; log.current = [];
@@ -489,39 +460,16 @@ function App() {
     setTimeout(() => { t0.current = performance.now(); missionStart.current = t0.current; setScreen('play'); }, steps.length * 600);
   };
 
-  // Sends this player's best scores (and today's official daily) to the leaderboard.
-  const pushScores = (res: Results, d: Daily | null) => {
-    const levels: Record<string, Result> = {};
-    let stars = 0, total = 0, done = 0;
-    LEVELS.forEach((_, i) => {
-      const r = res[i]; if (!r) return;
-      levels[i] = { ms: Math.round(r.ms), stars: r.stars, clicks: r.clicks }; stars += r.stars; total += Math.round(r.ms); done += 1;
-    });
-    lb.post({ name: name.trim(), levels, stars, done, ms: total, ...(d && d.n === day.n ? { daily: { n: d.n, ms: Math.round(d.ms), grid: d.grid } } : {}) });
-  };
-
-  // Scores saved in this browser before the leaderboard existed (or on a
-  // visit where it could not be reached) are sent once, when this player
-  // has no row yet.
-  const synced = useRef(false);
-  useEffect(() => {
-    if (synced.current || lb.status !== 'ready' || !lb.uid || lb.readOnly) return;
-    if (lb.rows.some((r) => r.id === lb.uid)) { synced.current = true; return; }
-    if (!name.trim() || (!Object.keys(results).length && !playedToday)) return;
-    synced.current = true;
-    pushScores(results, daily);
-  }, [lb.status, lb.uid, lb.readOnly, lb.rows, results, playedToday, daily, name]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const finish = useCallback(() => {
     const ms = performance.now() - t0.current + penalty.current;
     const c = clicksRef.current;
     if (run.kind === 'level') {
       const stars = starsFor(ms, c, LEVELS[run.level].par);
-      const old = results[run.level];
+      const id = LEVELS[run.level].id;
+      const old = results[id];
       const better = !old || stars > old.stars || (stars === old.stars && ms < old.ms);
-      const next = better ? { ...results, [run.level]: { ms, clicks: c, stars } } : results;
-      store.set('lave2.results', next); setResults(next);
-      pushScores(next, daily);
+      const next = better ? { ...results, [id]: { ms, clicks: c, stars } } : results;
+      store.set('lave3.results', next); setResults(next);
       setLast({ ms, clicks: c, stars, best: better, log: log.current, official: true });
     } else {
       // The first finished run of the day is the one that counts.
@@ -530,14 +478,13 @@ function App() {
       if (official) {
         const d = { n: day.n, ms, grid, clicks: c };
         store.set('lave2.daily', d); setDaily(d);
-        pushScores(results, d);
         const s = { last: day.n, count: streak.last === day.n - 1 ? streak.count + 1 : 1 };
         store.set('lave2.streak', s); setStreak(s);
       }
       setLast({ ms, clicks: c, stars: 0, best: false, log: log.current, official });
     }
     setScreen('result');
-  }, [run, results, playedToday, day.n, streak, daily, pushScores]);
+  }, [run, results, playedToday, day.n, streak]);
 
   const onDone = useCallback(() => {
     log.current = [...log.current, { clicks: missionClicks.current, hinted: hinted.current }];
@@ -557,8 +504,8 @@ function App() {
     const done = (c: HTMLCanvasElement) => { if (!cancelled) setBadge({ canvas: c, url: c.toDataURL('image/png') }); };
     if (screen === 'result' && last && run.kind === 'level') {
       void drawBadge({
-        kicker: `Niveau ${run.level} · Défi clavier Docs`, title: LEVELS[run.level].title, name: name.trim(),
-        line: `${starStr(last.stars)}  ${fmt(last.ms)}`, emoji: ['🧭', '🖍️', '✍️', '🧱', '🔀', '⚡', '💬'][run.level] || '⌨️',
+        kicker: `Niveau ${run.level + 1} · Défi clavier Docs`, title: LEVELS[run.level].title, name: name.trim(),
+        line: `${starStr(last.stars)}  ${fmt(last.ms)}`, emoji: LEVELS[run.level].emoji,
         stamp: last.clicks === 0 ? 'MAINS PROPRES' : undefined,
       }).then(done);
     }
@@ -574,13 +521,13 @@ function App() {
       void drawBadge({
         kicker: `Défi clavier Docs · ${LEVELS.length} niveaux`, title: tier.name, name: name.trim(),
         line: `${totalStars}/${TOTAL_STARS} ★`, emoji: tier.emoji,
-        stamp: LEVELS.every((_, i) => results[i]?.clicks === 0) ? 'MAINS PROPRES' : undefined,
+        stamp: LEVELS.every((_, i) => resultOf(results, i)?.clicks === 0) ? 'MAINS PROPRES' : undefined,
       }).then(done);
     }
     return () => { cancelled = true; };
   }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keyboard on menus: R replays, Escape goes home, digits pick a level, J the daily.
+  // Keyboard on menus: R replays, Escape goes home, digits 1 to 8 pick a level, J the daily.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -591,7 +538,7 @@ function App() {
       }
       if (screen === 'final' && e.key === 'Escape') { e.preventDefault(); setScreen('home'); }
       if (screen === 'home') {
-        if (/^\d$/.test(e.key) && +e.key < LEVELS.length) { e.preventDefault(); start({ kind: 'level', level: +e.key }); }
+        if (/^[1-9]$/.test(e.key) && +e.key <= LEVELS.length) { e.preventDefault(); start({ kind: 'level', level: +e.key - 1 }); }
         if (e.key === 'j' || e.key === 'J') { e.preventDefault(); start({ kind: 'daily' }); }
       }
     };
@@ -600,13 +547,15 @@ function App() {
   });
 
   const lavaLevel = screen === 'play' || screen === 'result' ? Math.min(270, 46 + clicks * 26) : 46;
-  const nextUnfinished = LEVELS.findIndex((_, i) => !results[i]);
+  const nextUnfinished = LEVELS.findIndex((_, i) => !resultOf(results, i));
   const startLevel = nextUnfinished < 0 ? 0 : nextUnfinished;
+  // After a level: the next one in its track, else the first unfinished level.
+  const after = (i: number) => (LEVELS[i + 1]?.track === LEVELS[i].track ? i + 1 : nextUnfinished >= 0 && nextUnfinished !== i ? nextUnfinished : -1);
 
   const defiText = defi && `🔥 ${defi.name} vous défie ${
     defi.level === 'tout' ? `sur les ${LEVELS.length} niveaux : ${defi.secs} étoiles`
       : typeof defi.level === 'string' ? `au défi du jour #${defi.level.slice(1)} : ${fmtShort(defi.secs * 1000)}`
-        : `au niveau ${defi.level} : ${fmtShort(defi.secs * 1000)}`}. À vous de jouer.`;
+        : `au niveau ${+defi.level + 1} : ${fmtShort(defi.secs * 1000)}`}. À vous de jouer.`;
   const vsDefi = (ms: number) => {
     if (!defi) return null;
     const mine = Math.round(ms / 1000);
@@ -618,7 +567,7 @@ function App() {
     if (run.kind === 'daily') {
       return `Défi du jour #${day.n} · La souris, c’est de la lave\n${last.log.map(square).join('')} ${fmtShort(last.ms)}${streakNow > 1 ? `\n🔥 Série : ${streakNow} jours` : ''}\n${baseUrl()}#defi-${slug(name)}-j${day.n}-${Math.round(last.ms / 1000)}`;
     }
-    return `Niveau ${run.level} « ${LEVELS[run.level].title} » du défi « La souris, c’est de la lave » : ${starEmoji(last.stars)} en ${fmtShort(last.ms)}${last.clicks ? ` avec ${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris 🔥` : ' sans toucher la souris 🐭🚫'}.\nFaites mieux : ${baseUrl()}#defi-${slug(name)}-${run.level}-${Math.round(last.ms / 1000)}`;
+    return `Niveau ${run.level + 1} « ${LEVELS[run.level].title} » du défi « La souris, c’est de la lave » : ${starEmoji(last.stars)} en ${fmtShort(last.ms)}${last.clicks ? ` avec ${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris 🔥` : ' sans toucher la souris 🐭🚫'}.\nFaites mieux : ${baseUrl()}#defi-${slug(name)}-${LEVELS[run.level].id}-${Math.round(last.ms / 1000)}`;
   };
 
   return (
@@ -648,14 +597,14 @@ function App() {
           <section className="hero">
             <span className="eyebrow">Défi clavier · Docs</span>
             <h1 className="title-xl">La souris,<br />c’est de la <em>lave.</em></h1>
-            <p className="lead">{LEVELS.length} niveaux dans le vrai éditeur de Docs, et un défi chaque jour. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
+            <p className="lead">Deux parcours dans le vrai éditeur de Docs : les raccourcis qui marchent partout, et ceux propres à Docs. Plus un défi chaque jour. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
             {defiText && <div className="defi">{defiText}</div>}
             <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start(defi && typeof defi.level === 'string' && defi.level.startsWith('j') ? { kind: 'daily' } : { kind: 'level', level: startLevel }); }} noValidate>
               <label htmlFor="name">Votre prénom, pour le badge</label>
               <div className="row">
                 <input id="name" ref={nameInput} type="text" maxLength={24} autoComplete="given-name" placeholder="Camille" autoFocus={!name.trim()}
                   value={name} onChange={(e) => { setName(e.target.value); setNameErr(''); }} />
-                <button className="btn" type="submit">{allDone && !defi ? 'Voir mon badge final' : startLevel === 0 && !results[0] ? 'Commencer au niveau 0' : `Continuer au niveau ${startLevel}`} <kbd>Entrée</kbd></button>
+                <button className="btn" type="submit">{allDone && !defi ? 'Voir mon badge final' : startLevel === 0 && !resultOf(results, 0) ? 'Commencer au niveau 1' : `Continuer au niveau ${startLevel + 1}`} <kbd>Entrée</kbd></button>
               </div>
               <p className="err">{nameErr}</p>
             </form>
@@ -674,32 +623,42 @@ function App() {
             </span>
           </button>
 
-          <section className="levels" aria-label="Niveaux">
-            {LEVELS.map((lv, i) => {
-              const r = results[i];
-              const open = isUnlocked(results, i) || (defi && defi.level === i);
-              return (
-                <button key={i} type="button" className={`level${r ? ' cleared' : ''}${open ? '' : ' locked'}`} onClick={() => start({ kind: 'level', level: i })} aria-disabled={!open}>
-                  <span className="lvl-n">Niveau {i}{open ? <kbd>{i}</kbd> : <span aria-hidden="true">🔒</span>}</span>
-                  <span className="lvl-t">{lv.title}</span>
-                  <span className="lvl-s">{open ? lv.skills : `Terminez le niveau ${i - 1} pour le débloquer.`}</span>
-                  <span className="lvl-r">
-                    <span className="stars" aria-label={`${r?.stars || 0} étoiles sur 3`}>{starStr(r?.stars || 0)}</span>
-                    <span>{r ? fmt(r.ms) : `${lv.missions.length} missions`}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </section>
-
-          <Board lb={lb} dayN={day.n} />
+          {TRACKS.map((t) => {
+            const lvls = trackLevels(t.id);
+            return (
+              <section className="track" key={t.id} aria-labelledby={`track-${t.id}`}>
+                <div className="track-head">
+                  <h2 id={`track-${t.id}`}>{t.title}</h2>
+                  <span className="stars-total">{starsIn(lvls.map(([, i]) => i))} / {lvls.length * 3} ★</span>
+                </div>
+                <p className="small">{t.lead}</p>
+                <div className="levels">
+                  {lvls.map(([lv, i]) => {
+                    const r = resultOf(results, i);
+                    const open = isUnlocked(results, i) || (defi && defi.level === i);
+                    return (
+                      <button key={lv.id} type="button" className={`level${r ? ' cleared' : ''}${open ? '' : ' locked'}`} onClick={() => start({ kind: 'level', level: i })} aria-disabled={!open}>
+                        <span className="lvl-n">Niveau {i + 1}{open ? <kbd>{i + 1}</kbd> : <span aria-hidden="true">🔒</span>}</span>
+                        <span className="lvl-t">{lv.title}</span>
+                        <span className="lvl-s">{open ? lv.skills : `Terminez le niveau ${prevInTrack(i) + 1} pour le débloquer.`}</span>
+                        <span className="lvl-r">
+                          <span className="stars" aria-label={`${r?.stars || 0} étoiles sur 3`}>{starStr(r?.stars || 0)}</span>
+                          <span>{r ? fmt(r.ms) : `${lv.missions.length} missions`}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
 
           <section className="howto">
             <p className="eyebrow">Comment ça marche</p>
             <ul className="rules">
               <li><b>★ ★ ★</b>Une étoile pour finir le niveau, une sans clic de souris, une sous le temps de référence.</li>
               <li><b>🟩 🟨 🟥</b>Défi du jour : vert sans aide, jaune avec l’indice, rouge avec la souris.</li>
-              <li><b>🔒</b>Chaque niveau débloque le suivant. Un lien de défi ouvre directement son niveau.</li>
+              <li><b>🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
             </ul>
             {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>Voir mon badge final</button>}
             <p className="small">Éditeur BlockNote 0.57, celui de Docs. Votre prénom et vos scores restent dans votre navigateur. <a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
@@ -734,7 +693,7 @@ function App() {
       {screen === 'result' && last && (
         <div className="overlay">
           <div className="card wide">
-            <span className="eyebrow">{run.kind === 'level' ? `Niveau ${run.level} terminé · ${LEVELS[run.level].title}` : `Défi du jour #${day.n}${last.official ? '' : ' · entraînement'}`}</span>
+            <span className="eyebrow">{run.kind === 'level' ? `Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}` : `Défi du jour #${day.n}${last.official ? '' : ' · entraînement'}`}</span>
             <div className="end-grid">
               <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge : ${runTitle}`} /> : <div className="badge-img ph-badge" />}</div>
               <div className="result">
@@ -751,16 +710,11 @@ function App() {
                       : <>Partie d’entraînement : votre score du jour reste {playedToday ? fmt(playedToday.ms) : ''}.</>}
                 </p>
                 {defi && ((run.kind === 'level' && defi.level === run.level) || (run.kind === 'daily' && defi.level === `j${day.n}`)) && <p className="small">{vsDefi(last.ms)}</p>}
-                {(() => {
-                  const ranked = run.kind === 'level' ? rankLevel(lb.rows, run.level) : rankDaily(lb.rows, day.n);
-                  const place = placeOf(ranked, lb.uid);
-                  return place > 0 && <p className="rank">🏆 {ordinal(place)} sur {ranked.length} {run.kind === 'level' ? 'au classement du niveau' : 'au défi du jour'}</p>;
-                })()}
               </div>
             </div>
             <div className="row">
-              {run.kind === 'level' && run.level + 1 < LEVELS.length && <button className="btn" type="button" autoFocus onClick={() => start({ kind: 'level', level: run.level + 1 })}>Niveau {run.level + 1} : {LEVELS[run.level + 1].title} <kbd>Entrée</kbd></button>}
-              {run.kind === 'level' && run.level + 1 >= LEVELS.length && allDone && <button className="btn" type="button" autoFocus onClick={() => setScreen('final')}>Voir mon badge final <kbd>Entrée</kbd></button>}
+              {run.kind === 'level' && after(run.level) >= 0 && <button className="btn" type="button" autoFocus onClick={() => start({ kind: 'level', level: after(run.level) })}>Niveau {after(run.level) + 1} : {LEVELS[after(run.level)].title} <kbd>Entrée</kbd></button>}
+              {run.kind === 'level' && after(run.level) < 0 && allDone && <button className="btn" type="button" autoFocus onClick={() => setScreen('final')}>Voir mon badge final <kbd>Entrée</kbd></button>}
               {run.kind === 'daily' && <button className="btn" type="button" autoFocus onClick={() => setScreen('home')}>Retour aux niveaux <kbd>Entrée</kbd></button>}
               <button className="btn ghost" type="button" onClick={() => start(run)}>Rejouer <kbd>R</kbd></button>
               {run.kind === 'level' && <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>}
@@ -794,7 +748,7 @@ function App() {
                 </div>
               </div>
               <ul className="recap">
-                {LEVELS.map((lv, i) => <li key={i}><span>Niveau {i} · {lv.title}</span><span>{starStr(results[i]?.stars || 0)} {results[i] ? fmt(results[i].ms) : ''}</span></li>)}
+                {LEVELS.map((lv, i) => <li key={lv.id}><span>Niveau {i + 1} · {lv.title}</span><span>{starStr(resultOf(results, i)?.stars || 0)} {resultOf(results, i) ? fmt(resultOf(results, i).ms) : ''}</span></li>)}
               </ul>
               <ShareBox badge={badge?.canvas || null}
                 text={`J’ai fini les ${LEVELS.length} niveaux du défi « La souris, c’est de la lave » avec ${totalStars}/${TOTAL_STARS} ⭐. Badge : ${tier.emoji} ${tier.name}.\nÀ vous : ${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />

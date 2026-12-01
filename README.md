@@ -6,10 +6,11 @@ La souris marche, mais chaque clic coûte 5 secondes. Le clavier, lui, est gratu
 
 ## Ce qu’il y a dedans
 
-- **7 niveaux**, débloqués dans l’ordre : se déplacer, sélectionner, mettre en forme, structurer, réorganiser, commandes (`/`, émojis, tableaux, code), commenter.
+- **Deux parcours de 4 niveaux**, ouverts dès le départ, chacun débloqué dans l’ordre :
+  - **Partout** : les raccourcis qui marchent dans presque tous les éditeurs (se déplacer, sélectionner, mettre en forme, corriger) ;
+  - **Dans Docs** : ceux propres à Docs et à BlockNote (structurer, blocs, commandes `/` et émojis, commenter).
 - **Étoiles** par niveau : une pour finir, une sans clic de souris, une sous le temps de référence.
 - **Défi du jour** : 6 missions tirées au sort à partir de la date, les mêmes pour tout le monde, sans serveur. Seule la première partie du jour compte. Résultat en grille 🟩 🟨 🟥 et série de jours.
-- **Classement partagé** (défi du jour, général, par niveau), sur la base de données de l’artifact claude.ai.
 - **Badge** image et **lien de défi** (`#defi-<prénom>-<niveau | tout | j<jour>>-<secondes>`) à partager.
 
 Chaque mission vérifie l’état de l’éditeur, pas la méthode : clavier, Markdown, menu `/` ou souris, tout compte, seul le temps change.
@@ -34,23 +35,7 @@ SHARE_URL=https://claude.ai/artifact/… npm run build
 npm test
 ```
 
-Les tests jouent tous les niveaux et le défi du jour au clavier dans Chromium (Playwright), puis vérifient le classement avec une base simulée.
-
-## Publication et classement
-
-Le classement utilise la capacité `db` de l’artifact, avec ces règles : tout le monde lit, chacun n’écrit que sa ligne, la personne propriétaire peut modérer.
-
-```json
-{
-  "db": { "rules": [
-    { "path": "scores", "read": "view", "write": "owner" },
-    { "path": "scores/{self}", "write": "interact" }
-  ] },
-  "user": {}
-}
-```
-
-Pour figurer au classement, il faut un accès **Contributeur** à l’artifact. Un accès Lecteur permet seulement de le consulter. Hors de claude.ai (fichier local), le jeu marche sans classement.
+Les tests jouent les 8 niveaux et le défi du jour au clavier dans Chromium (Playwright).
 
 ## Organisation du code
 
@@ -59,7 +44,6 @@ Pour figurer au classement, il faut un accès **Contributeur** à l’artifact. 
 | `src/levels.ts` | Niveaux et missions : contenu de départ, position du curseur, indice, vérification |
 | `src/main.tsx` | Écrans, chrono, pénalités, défi du jour, badges, éditeur BlockNote configuré comme Docs |
 | `src/comments.ts` | Fils de commentaires en mémoire pour le niveau « Commenter » |
-| `src/leaderboard.tsx` | Lecture et écriture du classement partagé |
 | `build.mjs` | Bundle esbuild en une seule page HTML |
 
 ## Ce que le jeu a appris sur Docs
