@@ -30,11 +30,10 @@ await build({
 const js = readFileSync('out/build/main.js', 'utf8').replace(/<\/script/gi, '<\\/script');
 const css = readFileSync('out/build/main.css', 'utf8').replace(/<\/style/gi, '<\\/style');
 // The artifact host wraps the page in its own <html>/<head>/<body> skeleton.
+const favicon = `data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌋</text></svg>")}`;
 const page = `<title>La souris, c’est de la lave</title>
+<link rel="icon" href="${favicon}">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>${css}</style>
 <div id="root"></div>
 <script>window.__SHARE_URL__ = ${JSON.stringify(shareUrl)};</script>

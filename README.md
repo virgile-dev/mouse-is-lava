@@ -28,7 +28,7 @@ npm run build
 
 `out/site/index.html` est la page publiée sur GitHub Pages : le workflow `.github/workflows/pages.yml` la construit et la publie à chaque push sur `main` (une seule fois : Settings → Pages → Source « GitHub Actions »).
 
-`out/souris-lave.html` est la même page autonome (environ 1,9 Mo, tout est embarqué) à publier comme artifact claude.ai. Pour que les liens de défi pointent vers la page publiée, passez son adresse au build :
+`out/souris-lave.html` est la même page autonome (environ 2,1 Mo, tout est embarqué, polices comprises) à publier comme artifact claude.ai. Pour que les liens de défi pointent vers la page publiée, passez son adresse au build :
 
 ```bash
 SHARE_URL=https://claude.ai/artifact/… npm run build

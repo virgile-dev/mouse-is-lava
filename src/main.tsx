@@ -1,4 +1,5 @@
 import '@blocknote/mantine/style.css';
+import './fonts.css';
 import './game.css';
 
 import { BlockNoteSchema } from '@blocknote/core';
