@@ -338,7 +338,6 @@ function dailyMissions(key: string): Picked[] {
   return pool.slice(0, DAILY_SIZE).sort((a, b) => a.level - b.level || a.index - b.index);
 }
 type Daily = { n: number; ms: number; grid: string; clicks: number };
-type Streak = { last: number; count: number };
 const DAILY_PAR_MS = 35000;
 
 // ---------- App ----------
@@ -361,7 +360,6 @@ function App() {
   const name = store.get<string>('lave2.name') || '';
   const [results, setResults] = useState<Results>(loadResults);
   const [daily, setDaily] = useState<Daily | null>(() => store.get<Daily>('lave2.daily'));
-  const [streak, setStreak] = useState<Streak>(() => store.get<Streak>('lave2.streak') || { last: 0, count: 0 });
   const [run, setRun] = useState<Run>({ kind: 'level', level: 0 });
   const [mi, setMi] = useState(0);
   const [count, setCount] = useState('3');
@@ -402,7 +400,6 @@ function App() {
   const allDone = LEVELS.every((_, i) => resultOf(results, i));
   const starsIn = (idx: number[]) => idx.reduce((s, i) => s + (resultOf(results, i)?.stars || 0), 0);
   const totalStars = starsIn(LEVELS.map((_, i) => i));
-  const streakNow = streak.last >= day.n - 1 ? streak.count : 0;
 
   const showToast = (msg: string) => setToast({ msg, id: Date.now() });
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2200); return () => clearTimeout(t); }, [toast]);
@@ -480,13 +477,11 @@ function App() {
       if (official) {
         const d = { n: day.n, ms, grid, clicks: c };
         store.set('lave2.daily', d); setDaily(d);
-        const s = { last: day.n, count: streak.last === day.n - 1 ? streak.count + 1 : 1 };
-        store.set('lave2.streak', s); setStreak(s);
       }
       setLast({ ms, clicks: c, stars: 0, best: false, log: log.current, official });
     }
     setScreen('result');
-  }, [run, results, playedToday, day.n, streak]);
+  }, [run, results, playedToday, day.n]);
 
   const onDone = useCallback(() => {
     log.current = [...log.current, { clicks: missionClicks.current, hinted: hinted.current }];
@@ -521,7 +516,7 @@ function App() {
     if (screen === 'result' && last && run.kind === 'daily') {
       void drawBadge({
         kicker: `Défi du jour #${day.n} · Docs`, title: last.log.map(square).join(''), name: name.trim(),
-        line: `${fmt(last.ms)}${streakNow > 1 ? `  ·  série de ${streakNow} jours` : ''}`, emoji: '📅',
+        line: fmt(last.ms), emoji: '📅',
         stamp: last.clicks === 0 ? 'MAINS PROPRES' : undefined,
       }).then(done);
     }
@@ -586,7 +581,7 @@ function App() {
   const resultShare = () => {
     if (!last) return '';
     if (run.kind === 'daily') {
-      return `Défi du jour #${day.n} · La souris, c’est de la lave\n${last.log.map(square).join('')} ${fmtShort(last.ms)}${streakNow > 1 ? `\n🔥 Série : ${streakNow} jours` : ''}\n${baseUrl()}#defi-${slug(name)}-j${day.n}-${Math.round(last.ms / 1000)}`;
+      return `Défi du jour #${day.n} · La souris, c’est de la lave\n${last.log.map(square).join('')} ${fmtShort(last.ms)}\n${baseUrl()}#defi-${slug(name)}-j${day.n}-${Math.round(last.ms / 1000)}`;
     }
     return `Niveau ${run.level + 1} « ${LEVELS[run.level].title} » du défi « La souris, c’est de la lave » : ${starEmoji(last.stars)} en ${fmtShort(last.ms)}${last.clicks ? ` avec ${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris 🔥` : ' sans toucher la souris 🐭🚫'}.\nFaites mieux : ${baseUrl()}#defi-${slug(name)}-${LEVELS[run.level].id}-${Math.round(last.ms / 1000)}`;
   };
@@ -611,7 +606,7 @@ function App() {
           </>
         )}
         {screen !== 'home' && <button type="button" className="quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>}
-        {screen === 'home' && <span className="stars-total">{streakNow > 0 && `🔥 ${streakNow} j · `}{totalStars} / {TOTAL_STARS} ★</span>}
+        {screen === 'home' && <span className="stars-total">{totalStars} / {TOTAL_STARS} ★</span>}
       </header>
 
       {screen === 'home' && (
@@ -636,7 +631,6 @@ function App() {
             </span>
             <span className="daily-side">
               {playedToday ? (<><span className="grid">{playedToday.grid}</span><span className="lvl-r">{fmt(playedToday.ms)}</span></>) : <span className="grid dim">⬜⬜⬜⬜⬜⬜</span>}
-              <span className="lvl-r">{streakNow > 0 ? `🔥 Série : ${streakNow} jour${streakNow > 1 ? 's' : ''}` : 'Pas encore de série'}</span>
             </span>
           </button>
 
@@ -722,7 +716,7 @@ function App() {
                   {run.kind === 'level'
                     ? <>Temps de référence : {fmtShort(LEVELS[run.level].par * 1000)}.{last.best ? ' Nouveau record personnel.' : ''}</>
                     : last.official
-                      ? <>Score du jour enregistré.{streakNow > 0 ? ` 🔥 Série : ${streakNow} jour${streakNow > 1 ? 's' : ''}.` : ''} Revenez demain pour un nouveau tirage.</>
+                      ? <>Score du jour enregistré. Revenez demain pour un nouveau tirage.</>
                       : <>Partie d’entraînement : votre score du jour reste {playedToday ? fmt(playedToday.ms) : ''}.</>}
                 </p>
                 {defi && ((run.kind === 'level' && defi.level === run.level) || (run.kind === 'daily' && defi.level === `j${day.n}`)) && <p className="small">{vsDefi(last.ms)}</p>}

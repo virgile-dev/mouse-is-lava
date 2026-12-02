@@ -10,7 +10,7 @@ La souris marche, mais chaque clic coûte 5 secondes. Le clavier, lui, est gratu
   - **Partout** : les raccourcis qui marchent dans presque tous les éditeurs (se déplacer, sélectionner, mettre en forme, corriger) ;
   - **Dans Docs** : ceux propres à Docs et à BlockNote (structurer, blocs, commandes `/` et émojis, commenter).
 - **Étoiles** par niveau : une pour finir, une sans clic de souris, une sous le temps de référence.
-- **Défi du jour** : 6 missions tirées au sort à partir de la date, les mêmes pour tout le monde, sans serveur. Seule la première partie du jour compte. Résultat en grille 🟩 🟨 🟥 et série de jours.
+- **Défi du jour** : 6 missions tirées au sort à partir de la date, les mêmes pour tout le monde, sans serveur. Seule la première partie du jour compte. Résultat en grille 🟩 🟨 🟥.
 - **Badge** image et **lien de défi** (`#defi-<prénom>-<niveau | tout | j<jour>>-<secondes>`) à partager.
 
 Chaque mission vérifie l’état de l’éditeur, pas la méthode : clavier, Markdown, menu `/` ou souris, tout compte, seul le temps change.
