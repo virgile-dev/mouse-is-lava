@@ -109,7 +109,8 @@ export function Board({ players, myId, failed, total }: { players: Player[] | nu
   if (mine >= 10) rows.push([players[mine], mine]);
   return (
     <table className="board-table">
-      <thead><tr><th scope="col">#</th><th scope="col">Joueur</th><th scope="col">Niveaux</th><th scope="col">★</th><th scope="col">Temps total</th></tr></thead>
+      <caption className="sr-only">Classement, du premier au dernier</caption>
+      <thead><tr><th scope="col"><span aria-hidden="true">#</span><span className="sr-only">Rang</span></th><th scope="col">Joueur</th><th scope="col">Niveaux</th><th scope="col"><span aria-hidden="true">★</span><span className="sr-only">Étoiles</span></th><th scope="col">Temps total</th></tr></thead>
       <tbody>
         {rows.map(([p, i]) => (
           <tr key={p.id} className={p.id === myId ? 'me' : ''}>
@@ -133,6 +134,7 @@ export function JoinForm({ initial, onSubmit, onCancel, cancelLabel, submitLabel
   const [email, setEmail] = useState(initial?.email || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const noticeId = useId();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (email.trim() && !isEmail(email.trim())) { setError('Cette adresse e-mail ne semble pas valide.'); return; }
@@ -147,10 +149,10 @@ export function JoinForm({ initial, onSubmit, onCancel, cancelLabel, submitLabel
           <input type="text" value={nom} maxLength={24} placeholder="Ex. : Ninja du Ctrl" onChange={(e) => setNom(e.target.value)} autoComplete="nickname" />
         </label>
         <label><span>E-mail <span className="opt">(facultatif, pour recevoir les lots)</span></span>
-          <input type="email" value={email} maxLength={254} placeholder="prenom.nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby="join-notice" />
+          <input type="email" value={email} maxLength={254} placeholder="prenom.nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby={noticeId} />
         </label>
       </div>
-      <p className="small" id="join-notice">
+      <p className="small" id={noticeId}>
         Sans pseudo, on vous en donne un au hasard. Votre e-mail n’est jamais affiché : il sert uniquement à contacter les gagnants, et il est supprimé après l’envoi des lots. Vous pouvez quitter le classement à tout moment depuis l’accueil. Une question : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
       {error && <p className="small join-error" role="alert">{error}</p>}

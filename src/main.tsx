@@ -58,6 +58,8 @@ function fmt(ms: number) {
 }
 const fmtShort = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const starStr = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+// Stars as screen readers should say them.
+const StarsImg = ({ n }: { n: number }) => <span role="img" aria-label={`${n} étoile${n > 1 ? 's' : ''} sur 3`}>{starStr(n)}</span>;
 const starEmoji = (n: number) => '⭐'.repeat(n) || '—';
 // Speed against the reference time: a leopard at or under it without any mouse
 // click, a rabbit up to one and a half times it, a turtle beyond.
@@ -424,6 +426,12 @@ type MissionLog = { clicks: number; hinted: boolean };
 // What each square means, always shown on the game screen.
 const SquareLegend = () => <p className="legend">🟩 sans aide · 🟨 avec l’indice · 🟥 avec la souris</p>;
 const square = (m: MissionLog) => (m.clicks ? '🟥' : m.hinted ? '🟨' : '🟩');
+// What a grid of squares says, for screen readers.
+const squaresLabel = (grid: string) => {
+  const n = (s: string) => grid.split(s).length - 1;
+  return [[n('🟩'), 'sans aide'], [n('🟨'), 'avec l’indice'], [n('🟥'), 'avec la souris']]
+    .filter(([c]) => c).map(([c, t]) => `${c} ${t}`).join(', ') || 'Aucune mission';
+};
 const missionLabel = (m: Mission) => (typeof m.text === 'function' ? 'Annuler la bêtise du chat' : m.text.replace(/\.$/, ''));
 // Each track unlocks in order; both tracks are open from the start.
 const prevInTrack = (i: number) => (i > 0 && LEVELS[i - 1].track === LEVELS[i].track ? i - 1 : -1);
@@ -692,7 +700,8 @@ function App() {
     <>
       <Lava level={lavaLevel} />
       <div className={`flash${flash ? ' on' : ''}`} key={flash} aria-hidden="true" />
-      {toast && <div className="toast" role="status" key={toast.id}>{toast.msg}</div>}
+      {/* The live region stays in the page, so screen readers announce each new message. */}
+      <div role="status" aria-live="polite">{toast && <div className="toast" key={toast.id}>{toast.msg}</div>}</div>
 
       <header className="hud">
         <a className="brand" href="#" title="Retour à l’accueil" onClick={(e) => { e.preventDefault(); quit(); }}><span className="brand-icon" aria-hidden="true">⌨️</span>Défi clavier · Docs</a>
@@ -702,13 +711,15 @@ function App() {
               {missions.map((_, i) => <i key={i} className={i < mi || (won && i === mi) || screen === 'result' ? 'done' : i === mi ? 'now' : ''} />)}
             </div>
             <div className="stats">
-              <span className={`burns${clicks ? ' hot' : ''}`} title="Clics de souris">🖱️ {clicks}</span>
+              <span className={`burns${clicks ? ' hot' : ''}`} title="Clics de souris"><span aria-hidden="true">🖱️ </span>{clicks}<span className="sr-only"> clic{clicks > 1 ? 's' : ''} de souris</span></span>
               <span className="timer" ref={timerEl}>{last && screen === 'result' ? fmt(last.ms) : '0:00,0'}</span>
             </div>
           </>
         )}
-        {screen !== 'home' && <button type="button" className="quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>}
-        {screen === 'home' && <span className="stars-total">{totalStars} / {TOTAL_STARS} ★</span>}
+        <div className="hud-end">
+          {screen !== 'home' && <button type="button" className="quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>}
+          {screen === 'home' && <span className="stars-total">{totalStars} / {TOTAL_STARS} <span aria-hidden="true">★</span><span className="sr-only">étoiles</span></span>}
+        </div>
       </header>
 
       {screen === 'home' && (
@@ -732,7 +743,7 @@ function App() {
               <span className="lvl-s">Plus faciles sur les niveaux que vous n’avez pas encore joués, plus corsées sur ceux que vous maîtrisez.</span>
             </span>
             <span className="daily-side">
-              {randomBest ? (<><span className="grid">{randomBest.grid}</span><span className="lvl-r">Record : {fmt(randomBest.ms)}</span></>) : <span className="grid dim">⬜⬜⬜⬜⬜⬜⬜</span>}
+              {randomBest ? (<><span className="grid" role="img" aria-label={squaresLabel(randomBest.grid)}>{randomBest.grid}</span><span className="lvl-r">Record : {fmt(randomBest.ms)}</span></>) : <span className="grid dim" aria-hidden="true">⬜⬜⬜⬜⬜⬜⬜</span>}
             </span>
           </button>
 
@@ -742,7 +753,7 @@ function App() {
               <section className="track" key={t.id} aria-labelledby={`track-${t.id}`}>
                 <div className="track-head">
                   <h2 id={`track-${t.id}`}>{t.title}</h2>
-                  <span className="stars-total">{starsIn(lvls.map(([, i]) => i))} / {lvls.length * 3} ★</span>
+                  <span className="stars-total">{starsIn(lvls.map(([, i]) => i))} / {lvls.length * 3} <span aria-hidden="true">★</span><span className="sr-only">étoiles</span></span>
                 </div>
                 <p className="small">{t.lead}</p>
                 <div className="levels">
@@ -755,7 +766,7 @@ function App() {
                         <span className="lvl-t">{lv.title}</span>
                         <span className="lvl-s">{open ? lv.skills : `Terminez le niveau ${prevInTrack(i) + 1} pour le débloquer.`}</span>
                         <span className="lvl-r">
-                          <span className="stars" aria-label={`${r?.stars || 0} étoiles sur 3`}>{starStr(r?.stars || 0)}</span>
+                          <span className="stars" role="img" aria-label={`${r?.stars || 0} étoile${(r?.stars || 0) > 1 ? 's' : ''} sur 3`}>{starStr(r?.stars || 0)}</span>
                           <span>{r ? fmt(r.ms) : `${lv.missions.length} missions`}</span>
                         </span>
                       </button>
@@ -792,9 +803,9 @@ function App() {
           <section className="howto">
             <p className="eyebrow">Comment ça marche</p>
             <ul className="rules">
-              <li><b>★ ★ ★</b>Une étoile pour finir le niveau, une sans clic de souris, une sous le temps de référence.</li>
-              <li><b>🟩 🟨 🟥</b>Défi aléatoire : vert sans aide, jaune avec l’indice, rouge avec la souris.</li>
-              <li><b>🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
+              <li><b aria-hidden="true">★ ★ ★</b>Une étoile pour finir le niveau, une sans clic de souris, une sous le temps de référence.</li>
+              <li><b aria-hidden="true">🟩 🟨 🟥</b>Défi aléatoire : vert sans aide, jaune avec l’indice, rouge avec la souris.</li>
+              <li><b aria-hidden="true">🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
             </ul>
             {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>Voir mon badge final</button>}
             <p className="small">Éditeur BlockNote 0.57, celui de Docs. {profile ? 'Vos meilleurs temps sont envoyés au classement.' : 'Vos scores restent dans votre navigateur.'}{' '}<a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
@@ -810,6 +821,7 @@ function App() {
               <p className="mission-text">{M ? (typeof M.text === 'function' ? M.text({ sabotaged }) : M.text) : ''}</p>
               <div className="hint" ref={hintEl}><span className="hint-label">Indice</span>{M && <Keys opts={M.hint()} />}</div>
               <SquareLegend />
+              {won && <span className="sr-only">Mission réussie.</span>}
             </div>
             <div className={`sheet${shake ? ' shake' : ''}`}>
               <div className="chrome">
@@ -828,15 +840,15 @@ function App() {
 
       {screen === 'result' && last && (
         <div className="overlay">
-          <div className="card wide">
+          <div className="card wide" role="dialog" aria-modal="true" aria-labelledby="result-title">
             <button type="button" className="quit card-quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>
-            <span className="eyebrow">{run.kind === 'level' ? `Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}` : 'Défi aléatoire'}</span>
+            <span className="eyebrow" id="result-title">{run.kind === 'level' ? `Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}` : 'Défi aléatoire'}</span>
             <div className="end-grid">
               <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge : ${runTitle}`} /> : <div className="badge-img ph-badge" />}</div>
               <div className="result">
                 {run.kind === 'level'
-                  ? <span className="big-stars" aria-label={`${last.stars} étoiles sur 3`}>{starStr(last.stars)}</span>
-                  : <span className="big-grid" aria-label="Résultat par mission">{last.log.map(square).join('')}</span>}
+                  ? <span className="big-stars" role="img" aria-label={`${last.stars} étoile${last.stars > 1 ? 's' : ''} sur 3`}>{starStr(last.stars)}</span>
+                  : <span className="big-grid" role="img" aria-label={`Missions : ${squaresLabel(last.log.map(square).join(''))}`}>{last.log.map(square).join('')}</span>}
                 <span className="big-time">{fmt(last.ms)}</span>
                 <span className="speed">{speedOf(last.ms, parMs, last.clicks).emoji} {speedOf(last.ms, parMs, last.clicks).line}</span>
                 <p className="small">
@@ -869,7 +881,8 @@ function App() {
               {run.kind === 'level' && after(run.level) >= 0 && <button className="btn" type="button" autoFocus onClick={() => start({ kind: 'level', level: after(run.level) })}>Niveau {after(run.level) + 1} : {LEVELS[after(run.level)].title} <kbd>Entrée</kbd></button>}
               {run.kind === 'level' && after(run.level) < 0 && allDone && <button className="btn" type="button" autoFocus onClick={() => setScreen('final')}>Voir mon badge final <kbd>Entrée</kbd></button>}
               {run.kind === 'random' && <button className="btn" type="button" autoFocus onClick={() => setScreen('home')}>Retour aux niveaux <kbd>Entrée</kbd></button>}
-              <button className="btn ghost" type="button" onClick={() => start(run)}>Rejouer <kbd>R</kbd></button>
+              {/* Focus lands on the first action, Rejouer when there is no next step. */}
+              <button className="btn ghost" type="button" autoFocus={run.kind === 'level' && after(run.level) < 0 && !allDone} onClick={() => start(run)}>Rejouer <kbd>R</kbd></button>
               {run.kind === 'level' && <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>}
             </div>
             <ShareText text={resultShare()} />
@@ -895,7 +908,7 @@ function App() {
                 <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge ${tier.name}`} /> : <div className="badge-img ph-badge" />}</div>
                 <div className="result">
                   <span className="tier">{tier.emoji} {tier.name}</span>
-                  <span className="big-time">{totalStars} / {TOTAL_STARS} ★</span>
+                  <span className="big-time">{totalStars} / {TOTAL_STARS} <span aria-hidden="true">★</span><span className="sr-only">étoiles</span></span>
                   <p className="small">{tier.line}</p>
                   {defi && defi.level === 'tout' && <p className="small">{totalStars > defi.secs ? `Vous battez ${defi.name}. 🏆` : totalStars === defi.secs ? `Égalité avec ${defi.name}.` : `${defi.name} garde son titre. Allez chercher des étoiles !`}</p>}
                   <CopyBadge badge={badge?.canvas || null} />
@@ -903,7 +916,7 @@ function App() {
               </div>
               <ShareText text={`J’ai fini les ${LEVELS.length} niveaux du défi « La souris, c’est de la lave » avec ${totalStars}/${TOTAL_STARS} ⭐. Badge : ${tier.emoji} ${tier.name}.\nÀ vous : ${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />
               <ul className="recap card-section">
-                {LEVELS.map((lv, i) => <li key={lv.id}><span>Niveau {i + 1} · {lv.title}</span><span>{starStr(resultOf(results, i)?.stars || 0)} {resultOf(results, i) ? fmt(resultOf(results, i).ms) : ''}</span></li>)}
+                {LEVELS.map((lv, i) => <li key={lv.id}><span>Niveau {i + 1} · {lv.title}</span><span><StarsImg n={resultOf(results, i)?.stars || 0} /> {resultOf(results, i) ? fmt(resultOf(results, i).ms) : ''}</span></li>)}
               </ul>
               <div className="row">
                 <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>
