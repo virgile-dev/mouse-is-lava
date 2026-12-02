@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { AboutModal } from './about';
 import { CAMILLE, LocalThreadStore, ME, avatar } from './comments';
 import { Board, JoinForm, JoinModal, LeaderboardModal, Membership, ONLINE, join, leave, loadMembership, saveMembership, sendScore, updateProfile, useBoard } from './leaderboard';
 import { LEVELS, Level, Mission, Option, TRACKS, TrackId, isMac } from './levels';
@@ -467,6 +468,7 @@ function App() {
   const [joinOpen, setJoinOpen] = useState(false); // the form on the home page
   // The modal after the first finished level: asking, then the ranking once joined.
   const [modal, setModal] = useState<'ask' | 'joined' | null>(null);
+  const [about, setAbout] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false); // the leaderboard modal, from the header
   const openBoard = () => { setJoinOpen(false); setBoardOpen(true); void board.refresh(); };
   const board = useBoard(ONLINE, profile);
@@ -733,6 +735,7 @@ function App() {
           {screen !== 'play' && screen !== 'countdown' && (
             <nav className="hud-links" aria-label="Menu">
               {ONLINE && <a className="about-link" href="#classement" onClick={(e) => { e.preventDefault(); openBoard(); }}><span aria-hidden="true">🏆 </span>Classement</a>}
+              <a className="about-link" href="#a-propos" onClick={(e) => { e.preventDefault(); setAbout(true); }}>À propos</a>
             </nav>
           )}
         </div>
@@ -900,6 +903,7 @@ function App() {
         </div>
       )}
 
+      {about && <AboutModal onClose={() => setAbout(false)} />}
       {boardOpen && <LeaderboardModal onClose={() => { setBoardOpen(false); setJoinOpen(false); }}>{leaderboardBody}</LeaderboardModal>}
 
       {screen === 'result' && modal && (
