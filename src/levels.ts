@@ -17,8 +17,8 @@ export type Mission = {
   sabotage?: (ed: Ed) => void;
   /** Turns on Docs' comments; `seed` adds Camille's thread on that text. */
   comments?: { seed?: { anchor: string; text: string } };
-  /** Excluded from the daily challenge (needs the clipboard or a timed event). */
-  noDaily?: boolean;
+  /** Excluded from the random challenge (needs the clipboard or a timed event). */
+  noRandom?: boolean;
 };
 export type TrackId = 'partout' | 'docs';
 export type Level = { id: string; track: TrackId; title: string; skills: string; emoji: string; par: number; missions: Mission[] };
@@ -198,7 +198,7 @@ export const LEVELS: Level[] = [
       { text: 'Coupez la ligne surlignée et collez-la sur une nouvelle ligne tout en bas.',
         hint: os([o([['Shift', 'End'], ['Mod', 'X'], ['Mod', 'End'], ['Enter'], ['Mod', 'V']])], [o([['Shift', 'Mod', '→'], ['Mod', 'X'], ['Mod', '↓'], ['Enter'], ['Mod', 'V']])]),
         doc: [P(['Questions diverses']), P('Budget 2027'), P('Planning')],
-        noDaily: true,
+        noRandom: true,
         setup: cursorAtStartOf('Questions diverses'),
         check: (ed) => {
           const t = topNonEmpty(ed);
@@ -291,12 +291,12 @@ export const LEVELS: Level[] = [
     missions: [
       { text: 'Commentez « 12 000 € » : sélectionnez-le, cliquez sur 💬 (clic offert), écrivez, publiez.',
         hint: os([o([['Shift', 'Mod', '→']], 'jusqu’à €'), o([['clic 💬'], ['Mod', 'Enter']])], [o([['Shift', 'Alt', '→']], 'jusqu’à €'), o([['clic 💬'], ['Mod', 'Enter']])]),
-        comments: {}, noDaily: true,
+        comments: {}, noRandom: true,
         doc: [P('Le budget prévu est de ', ['12 000 €'], ' pour 2027.')], setup: cursorBefore('12 000 €'),
         check: (_ed, c) => [...c.store.getThreads().values()].some((t: any) => !t.deletedAt && t.comments[0]?.userId === 'me') },
       { text: 'Ouvrez le fil de Camille (clic offert), puis répondez et publiez sans la souris.',
         hint: same([o([['clic'], ['Tab']], 'plusieurs fois, jusqu’à la zone de réponse'), o([['Mod', 'Enter']], 'pour publier')]),
-        comments: { seed: { anchor: 'jeudi à 10 h', text: 'On confirme bien jeudi à 10 h ?' } }, noDaily: true,
+        comments: { seed: { anchor: 'jeudi à 10 h', text: 'On confirme bien jeudi à 10 h ?' } }, noRandom: true,
         doc: [P('Le comité se réunit jeudi à 10 h en salle 4.')], setup: cursorAtEndOf('Le comité'),
         check: (_ed, c) => [...c.store.getThreads().values()].some((t: any) => t.comments.length >= 2) },
     ],

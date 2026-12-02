@@ -10,8 +10,8 @@ La souris marche, mais chaque clic coûte 5 secondes. Le clavier, lui, est gratu
   - **Partout** : les raccourcis qui marchent dans presque tous les éditeurs (se déplacer, sélectionner, mettre en forme, corriger) ;
   - **Dans Docs** : ceux propres à Docs et à BlockNote (structurer, blocs, commandes `/` et émojis, commenter).
 - **Étoiles** par niveau : une pour finir, une sans clic de souris, une sous le temps de référence.
-- **Défi du jour** : 6 missions tirées au sort à partir de la date, les mêmes pour tout le monde, sans serveur. Seule la première partie du jour compte. Résultat en grille 🟩 🟨 🟥.
-- **Badge** image et **lien de défi** (`#defi-<prénom>-<niveau | tout | j<jour>>-<secondes>`) à partager.
+- **Défi aléatoire** : une mission tirée au sort dans chaque niveau, à chaque partie. Missions plus faciles sur les niveaux pas encore joués, plus difficiles sur ceux réussis à 3 étoiles. Résultat en grille 🟩 🟨 🟥 et record personnel.
+- **Badge** image et **lien de défi** (`#defi-<prénom>-<niveau | tout>-<secondes>`) à partager.
 
 Chaque mission vérifie l’état de l’éditeur, pas la méthode : clavier, Markdown, menu `/` ou souris, tout compte, seul le temps change.
 
@@ -37,14 +37,14 @@ SHARE_URL=https://claude.ai/artifact/… npm run build
 npm test
 ```
 
-Les tests jouent les 8 niveaux et le défi du jour au clavier dans Chromium (Playwright).
+Les tests jouent les 8 niveaux et le défi aléatoire au clavier dans Chromium (Playwright).
 
 ## Organisation du code
 
 | Fichier | Rôle |
 |---|---|
 | `src/levels.ts` | Niveaux et missions : contenu de départ, position du curseur, indice, vérification |
-| `src/main.tsx` | Écrans, chrono, pénalités, défi du jour, badges, éditeur BlockNote configuré comme Docs |
+| `src/main.tsx` | Écrans, chrono, pénalités, défi aléatoire, badges, éditeur BlockNote configuré comme Docs |
 | `src/comments.ts` | Fils de commentaires en mémoire pour le niveau « Commenter » |
 | `build.mjs` | Bundle esbuild en une seule page HTML |
 

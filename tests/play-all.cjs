@@ -1,4 +1,4 @@
-// Plays every level and the daily challenge with the keyboard only.
+// Plays every level and the random challenge with the keyboard only.
 // Usage: node tests/play-all.cjs out/test.html
 const { chromium } = require('playwright');
 let failed = false;
@@ -8,7 +8,7 @@ let failed = false;
   await p.goto('file://' + require('path').resolve(process.argv[2])); await p.waitForTimeout(700);
   const K = p.keyboard, w = (ms = 650) => p.waitForTimeout(ms);
   const press = async (k, n = 1) => { for (let i = 0; i < n; i++) { await K.press(k); await w(70); } };
-  console.log('tracks:', await p.$$eval('.track h2', e => e.map(x => x.textContent).join(' + ')), '| locked cards:', await p.$$eval('.level.locked', e => e.length), '| daily card:', (await p.textContent('.daily .lvl-n')).trim());
+  console.log('tracks:', await p.$$eval('.track h2', e => e.map(x => x.textContent).join(' + ')), '| locked cards:', await p.$$eval('.level.locked', e => e.length), '| random card:', (await p.textContent('.daily .lvl-n')).trim());
   await K.press('2'); await w(400);
   console.log('press 2 while locked → toast:', await p.textContent('.toast').catch(() => 'none'), '| screen still home:', await p.isVisible('.levels'));
   const text = () => p.textContent('.mission-text');
@@ -74,13 +74,13 @@ let failed = false;
   console.log('final tier:', await p.textContent('.tier').catch(() => 'none'), await p.textContent('.big-time').catch(() => ''));
   await K.press('Escape'); await w(500);
   console.log('locked after all:', await p.$$eval('.level.locked', e => e.length));
-  await K.press('j'); await w(2900);
-  await playRun('DAILY');
-  console.log('daily eyebrow:', await p.textContent('.card .eyebrow'), '| share:\n' + await p.inputValue('#share-text'));
-  await K.press('r'); await w(2900); await playRun('DAILY replay');
+  await K.press('a'); await w(2900);
+  await playRun('RANDOM');
+  console.log('random eyebrow:', await p.textContent('.card .eyebrow'), '| share:\n' + await p.inputValue('#share-text'));
+  await K.press('r'); await w(2900); await playRun('RANDOM replay');
   console.log('replay eyebrow:', await p.textContent('.card .eyebrow'));
   await K.press('Enter'); await w(600);
-  console.log('home daily side:', (await p.textContent('.daily-side')).trim());
+  console.log('home random side:', (await p.textContent('.daily-side')).trim());
   // Quitting: Escape mid-run, the cross, and the brand link all go home without finishing the run.
   const home = () => p.isVisible('.levels');
   await K.press('1'); await w(2900); await K.press('Escape'); await w(400);

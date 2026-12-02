@@ -78,13 +78,13 @@ function loadResults(): Results {
   if (Object.keys(out).length) store.set('lave3.results', out);
   return out;
 }
-// Challenge links: #defi-<name>-<level id | tout | j<day>>-<seconds or stars>.
+// Challenge links: #defi-<name>-<level id | tout>-<seconds or stars>.
 // Old links name a level by its old number (0 to 6).
-type Defi = { name: string; level: number | string; secs: number } | null;
+type Defi = { name: string; level: number | 'tout'; secs: number } | null;
 function readDefi(): Defi {
-  const m = /^#defi-([a-z0-9-]+?)-([pd]\d|\d|tout|j\d{1,4})-(\d{1,4})$/.exec(location.hash);
+  const m = /^#defi-([a-z0-9-]+?)-([pd]\d|\d|tout)-(\d{1,4})$/.exec(location.hash);
   if (!m) return null;
-  const lv = /^[pd]\d$/.test(m[2]) ? levelIndex(m[2]) : /^\d$/.test(m[2]) ? levelIndex(LEGACY[+m[2]]?.[0] || '') : m[2];
+  const lv = /^[pd]\d$/.test(m[2]) ? levelIndex(m[2]) : /^\d$/.test(m[2]) ? levelIndex(LEGACY[+m[2]]?.[0] || '') : 'tout' as const;
   if (lv === -1) return null;
   return { name: m[1] === 'anonyme' ? 'Quelqu’un' : unslug(m[1]), level: lv, secs: +m[3] };
 }
@@ -313,36 +313,29 @@ function ShareBox({ text, badge }: { text: string; badge: HTMLCanvasElement | nu
 }
 
 
-// ---------- Daily challenge ----------
-// Same 6 missions for everyone on a given day, picked from the date alone.
-const DAILY_SIZE = 6;
-const DAILY_EPOCH = Date.UTC(2026, 10, 29); // 29 Nov 2026 is challenge #1
-function today() {
-  const d = new Date();
-  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const n = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAILY_EPOCH) / 86400000) + 1;
-  return { key, n };
-}
-function rng(seedStr: string) {
-  let h = 1779033703 ^ seedStr.length;
-  for (let i = 0; i < seedStr.length; i++) { h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+// ---------- Random challenge ----------
+// One mission from each level, drawn again at every start. The draw follows the
+// player's progress: easy missions for levels they have not played, any mission
+// for levels with 1 or 2 stars, the harder ones for levels with 3 stars.
+// Missions inside a level go from easiest to hardest.
 type Picked = { level: number; index: number; mission: Mission };
-function dailyMissions(key: string): Picked[] {
-  const pool: Picked[] = [];
-  LEVELS.forEach((lv, level) => lv.missions.forEach((mission, index) => { if (!mission.noDaily && !mission.comments) pool.push({ level, index, mission }); }));
-  const r = rng(`lave-${key}`);
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  return pool.slice(0, DAILY_SIZE).sort((a, b) => a.level - b.level || a.index - b.index);
+function randomMissions(results: Results): Picked[] {
+  const out: Picked[] = [];
+  LEVELS.forEach((lv, level) => {
+    const pool = lv.missions.map((mission, index) => ({ level, index, mission })).filter((p) => !p.mission.noRandom && !p.mission.comments);
+    if (!pool.length) return;
+    const stars = resultOf(results, level)?.stars || 0;
+    const n = pool.length, half = Math.ceil(n / 2);
+    const range = stars === 0 ? pool.slice(0, half) : stars === 3 ? pool.slice(n - half) : pool;
+    out.push(range[Math.floor(Math.random() * range.length)]);
+  });
+  return out;
 }
-type Daily = { n: number; ms: number; grid: string; clicks: number };
-const DAILY_PAR_MS = 35000;
+type RandomBest = { ms: number; grid: string };
 
 // ---------- App ----------
 type Screen = 'home' | 'countdown' | 'play' | 'result' | 'final';
-type Run = { kind: 'level'; level: number } | { kind: 'daily' };
+type Run = { kind: 'level'; level: number } | { kind: 'random' };
 type MissionLog = { clicks: number; hinted: boolean };
 const square = (m: MissionLog) => (m.clicks ? '🟥' : m.hinted ? '🟨' : '🟩');
 const missionLabel = (m: Mission) => (typeof m.text === 'function' ? 'Annuler la bêtise du chat' : m.text.replace(/\.$/, ''));
@@ -359,7 +352,8 @@ function App() {
   // Players are not asked for a name any more; returning players keep the one they saved.
   const name = store.get<string>('lave2.name') || '';
   const [results, setResults] = useState<Results>(loadResults);
-  const [daily, setDaily] = useState<Daily | null>(() => store.get<Daily>('lave2.daily'));
+  const [randomBest, setRandomBest] = useState<RandomBest | null>(() => store.get<RandomBest>('lave3.random'));
+  const [picked, setPicked] = useState<Picked[]>([]);
   const [run, setRun] = useState<Run>({ kind: 'level', level: 0 });
   const [mi, setMi] = useState(0);
   const [count, setCount] = useState('3');
@@ -369,12 +363,9 @@ function App() {
   const [toast, setToast] = useState<{ msg: string; id: number } | null>(null);
   const [flash, setFlash] = useState(0);
   const [shake, setShake] = useState(false);
-  const [last, setLast] = useState<{ ms: number; clicks: number; stars: number; best: boolean; log: MissionLog[]; official: boolean } | null>(null);
+  const [last, setLast] = useState<{ ms: number; clicks: number; stars: number; best: boolean; log: MissionLog[] } | null>(null);
   const [badge, setBadge] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const defi = useMemo(readDefi, []);
-  const day = useMemo(today, []);
-  const dailyPicked = useMemo(() => dailyMissions(day.key), [day.key]);
-  const playedToday = daily?.n === day.n ? daily : null;
 
   const t0 = useRef(0);
   const missionStart = useRef(0);
@@ -393,10 +384,10 @@ function App() {
 
   const level = run.kind === 'level' ? run.level : -1;
   const L = run.kind === 'level' ? LEVELS[run.level] : null;
-  const missions: Mission[] = run.kind === 'level' ? LEVELS[run.level].missions : dailyPicked.map((p) => p.mission);
+  const missions: Mission[] = run.kind === 'level' ? LEVELS[run.level].missions : picked.map((p) => p.mission);
   const M = missions[mi];
   currentMission.current = screen === 'play' ? M : undefined;
-  const runTitle = run.kind === 'level' ? `Niveau ${run.level + 1} · ${LEVELS[run.level].title}` : `Défi du jour #${day.n}`;
+  const runTitle = run.kind === 'level' ? `Niveau ${run.level + 1} · ${LEVELS[run.level].title}` : 'Défi aléatoire';
   const allDone = LEVELS.every((_, i) => resultOf(results, i));
   const starsIn = (idx: number[]) => idx.reduce((s, i) => s + (resultOf(results, i)?.stars || 0), 0);
   const totalStars = starsIn(LEVELS.map((_, i) => i));
@@ -450,6 +441,7 @@ function App() {
     if (next.kind === 'level' && !isUnlocked(results, next.level) && !(defi && defi.level === next.level)) {
       showToast(`🔒 Terminez d’abord le niveau ${prevInTrack(next.level) + 1}.`); return;
     }
+    if (next.kind === 'random') setPicked(randomMissions(results));
     setRun(next); setMi(0); setClicks(0); clicksRef.current = 0; missionClicks.current = 0; hinted.current = false; log.current = [];
     penalty.current = 0; setWon(false); setSabotaged(false); setBadge(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -469,19 +461,17 @@ function App() {
       const better = !old || stars > old.stars || (stars === old.stars && ms < old.ms);
       const next = better ? { ...results, [id]: { ms, clicks: c, stars } } : results;
       store.set('lave3.results', next); setResults(next);
-      setLast({ ms, clicks: c, stars, best: better, log: log.current, official: true });
+      setLast({ ms, clicks: c, stars, best: better, log: log.current });
     } else {
-      // The first finished run of the day is the one that counts.
-      const official = !playedToday;
-      const grid = log.current.map(square).join('');
-      if (official) {
-        const d = { n: day.n, ms, grid, clicks: c };
-        store.set('lave2.daily', d); setDaily(d);
+      const best = !randomBest || ms < randomBest.ms;
+      if (best) {
+        const b = { ms, grid: log.current.map(square).join('') };
+        store.set('lave3.random', b); setRandomBest(b);
       }
-      setLast({ ms, clicks: c, stars: 0, best: false, log: log.current, official });
+      setLast({ ms, clicks: c, stars: 0, best, log: log.current });
     }
     setScreen('result');
-  }, [run, results, playedToday, day.n]);
+  }, [run, results, randomBest]);
 
   const onDone = useCallback(() => {
     log.current = [...log.current, { clicks: missionClicks.current, hinted: hinted.current }];
@@ -513,10 +503,10 @@ function App() {
         stamp: last.clicks === 0 ? 'MAINS PROPRES' : undefined,
       }).then(done);
     }
-    if (screen === 'result' && last && run.kind === 'daily') {
+    if (screen === 'result' && last && run.kind === 'random') {
       void drawBadge({
-        kicker: `Défi du jour #${day.n} · Docs`, title: last.log.map(square).join(''), name: name.trim(),
-        line: fmt(last.ms), emoji: '📅',
+        kicker: 'Défi aléatoire · Docs', title: last.log.map(square).join(''), name: name.trim(),
+        line: fmt(last.ms), emoji: '🎲',
         stamp: last.clicks === 0 ? 'MAINS PROPRES' : undefined,
       }).then(done);
     }
@@ -543,7 +533,7 @@ function App() {
     return () => removeEventListener('keydown', onEsc, true);
   }, [screen]);
 
-  // Keyboard: Escape quits a run or goes home, R replays, digits 1 to 8 pick a level, J the daily.
+  // Keyboard: Escape quits a run or goes home, R replays, digits 1 to 8 pick a level, A the random challenge.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -555,7 +545,7 @@ function App() {
       if (screen === 'final' && e.key === 'Escape') { e.preventDefault(); setScreen('home'); }
       if (screen === 'home') {
         if (/^[1-9]$/.test(e.key) && +e.key <= LEVELS.length) { e.preventDefault(); start({ kind: 'level', level: +e.key - 1 }); }
-        if (e.key === 'j' || e.key === 'J') { e.preventDefault(); start({ kind: 'daily' }); }
+        if (e.key === 'a' || e.key === 'A') { e.preventDefault(); start({ kind: 'random' }); }
       }
     };
     addEventListener('keydown', onKey);
@@ -570,8 +560,7 @@ function App() {
 
   const defiText = defi && `🔥 ${defi.name} vous défie ${
     defi.level === 'tout' ? `sur les ${LEVELS.length} niveaux : ${defi.secs} étoiles`
-      : typeof defi.level === 'string' ? `au défi du jour #${defi.level.slice(1)} : ${fmtShort(defi.secs * 1000)}`
-        : `au niveau ${+defi.level + 1} : ${fmtShort(defi.secs * 1000)}`}. À vous de jouer.`;
+      : `au niveau ${+defi.level + 1} : ${fmtShort(defi.secs * 1000)}`}. À vous de jouer.`;
   const vsDefi = (ms: number) => {
     if (!defi) return null;
     const mine = Math.round(ms / 1000);
@@ -580,8 +569,8 @@ function App() {
 
   const resultShare = () => {
     if (!last) return '';
-    if (run.kind === 'daily') {
-      return `Défi du jour #${day.n} · La souris, c’est de la lave\n${last.log.map(square).join('')} ${fmtShort(last.ms)}\n${baseUrl()}#defi-${slug(name)}-j${day.n}-${Math.round(last.ms / 1000)}`;
+    if (run.kind === 'random') {
+      return `Défi aléatoire · La souris, c’est de la lave\n${last.log.map(square).join('')} ${fmtShort(last.ms)}\nÀ vous : ${baseUrl()}`;
     }
     return `Niveau ${run.level + 1} « ${LEVELS[run.level].title} » du défi « La souris, c’est de la lave » : ${starEmoji(last.stars)} en ${fmtShort(last.ms)}${last.clicks ? ` avec ${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris 🔥` : ' sans toucher la souris 🐭🚫'}.\nFaites mieux : ${baseUrl()}#defi-${slug(name)}-${LEVELS[run.level].id}-${Math.round(last.ms / 1000)}`;
   };
@@ -613,9 +602,9 @@ function App() {
         <main className="home">
           <section className="hero">
             <h1 className="title-xl">La souris,<br />c’est de la <em>lave.</em></h1>
-            <p className="lead">Deux parcours dans le vrai éditeur de Docs : les raccourcis qui marchent partout, et ceux propres à Docs. Plus un défi chaque jour. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
+            <p className="lead">Deux parcours dans le vrai éditeur de Docs : les raccourcis qui marchent partout, et ceux propres à Docs. Plus un défi aléatoire, renouvelé à chaque partie. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
             {defiText && <div className="defi">{defiText}</div>}
-            <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start(defi && typeof defi.level === 'string' && defi.level.startsWith('j') ? { kind: 'daily' } : { kind: 'level', level: startLevel }); }} noValidate>
+            <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start({ kind: 'level', level: startLevel }); }} noValidate>
               <div className="row">
                 <button className="btn" type="submit" autoFocus>{allDone && !defi ? 'Voir mon badge final' : startLevel === 0 && !resultOf(results, 0) ? 'Commencer au niveau 1' : `Continuer au niveau ${startLevel + 1}`} <kbd>Entrée</kbd></button>
               </div>
@@ -623,14 +612,14 @@ function App() {
             <p className="small coarse-note">Ce défi se joue avec un clavier physique : branchez-en un ou revenez sur ordinateur.</p>
           </section>
 
-          <button type="button" className="daily" onClick={() => start({ kind: 'daily' })}>
+          <button type="button" className="daily" onClick={() => start({ kind: 'random' })}>
             <span className="daily-main">
-              <span className="lvl-n">Défi du jour #{day.n}<kbd>J</kbd></span>
-              <span className="lvl-t">{DAILY_SIZE} missions tirées au sort, les mêmes pour tout le monde aujourd’hui</span>
-              <span className="lvl-s">{playedToday ? 'Déjà joué : rejouez pour vous entraîner, votre premier score reste.' : 'Seule votre première partie du jour compte. Les missions mélangent tous les niveaux.'}</span>
+              <span className="lvl-n">Défi aléatoire<kbd>A</kbd></span>
+              <span className="lvl-t">Une mission tirée au sort dans chaque niveau, nouvelles à chaque partie</span>
+              <span className="lvl-s">Plus faciles sur les niveaux que vous n’avez pas encore joués, plus corsées sur ceux que vous maîtrisez.</span>
             </span>
             <span className="daily-side">
-              {playedToday ? (<><span className="grid">{playedToday.grid}</span><span className="lvl-r">{fmt(playedToday.ms)}</span></>) : <span className="grid dim">⬜⬜⬜⬜⬜⬜</span>}
+              {randomBest ? (<><span className="grid">{randomBest.grid}</span><span className="lvl-r">Record : {fmt(randomBest.ms)}</span></>) : <span className="grid dim">⬜⬜⬜⬜⬜⬜⬜</span>}
             </span>
           </button>
 
@@ -668,7 +657,7 @@ function App() {
             <p className="eyebrow">Comment ça marche</p>
             <ul className="rules">
               <li><b>★ ★ ★</b>Une étoile pour finir le niveau, une sans clic de souris, une sous le temps de référence.</li>
-              <li><b>🟩 🟨 🟥</b>Défi du jour : vert sans aide, jaune avec l’indice, rouge avec la souris.</li>
+              <li><b>🟩 🟨 🟥</b>Défi aléatoire : vert sans aide, jaune avec l’indice, rouge avec la souris.</li>
               <li><b>🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
             </ul>
             {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>Voir mon badge final</button>}
@@ -703,7 +692,7 @@ function App() {
       {screen === 'result' && last && (
         <div className="overlay">
           <div className="card wide">
-            <span className="eyebrow">{run.kind === 'level' ? `Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}` : `Défi du jour #${day.n}${last.official ? '' : ' · entraînement'}`}</span>
+            <span className="eyebrow">{run.kind === 'level' ? `Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}` : 'Défi aléatoire'}</span>
             <div className="end-grid">
               <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge : ${runTitle}`} /> : <div className="badge-img ph-badge" />}</div>
               <div className="result">
@@ -715,17 +704,15 @@ function App() {
                   {last.clicks ? `${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris (+${last.clicks * 5} s).` : 'Aucun clic de souris.'}{' '}
                   {run.kind === 'level'
                     ? <>Temps de référence : {fmtShort(LEVELS[run.level].par * 1000)}.{last.best ? ' Nouveau record personnel.' : ''}</>
-                    : last.official
-                      ? <>Score du jour enregistré. Revenez demain pour un nouveau tirage.</>
-                      : <>Partie d’entraînement : votre score du jour reste {playedToday ? fmt(playedToday.ms) : ''}.</>}
+                    : last.best ? <>Nouveau record personnel.</> : <>Votre record : {randomBest ? fmt(randomBest.ms) : ''}.</>}
                 </p>
-                {defi && ((run.kind === 'level' && defi.level === run.level) || (run.kind === 'daily' && defi.level === `j${day.n}`)) && <p className="small">{vsDefi(last.ms)}</p>}
+                {defi && ((run.kind === 'level' && defi.level === run.level)) && <p className="small">{vsDefi(last.ms)}</p>}
               </div>
             </div>
             <div className="row">
               {run.kind === 'level' && after(run.level) >= 0 && <button className="btn" type="button" autoFocus onClick={() => start({ kind: 'level', level: after(run.level) })}>Niveau {after(run.level) + 1} : {LEVELS[after(run.level)].title} <kbd>Entrée</kbd></button>}
               {run.kind === 'level' && after(run.level) < 0 && allDone && <button className="btn" type="button" autoFocus onClick={() => setScreen('final')}>Voir mon badge final <kbd>Entrée</kbd></button>}
-              {run.kind === 'daily' && <button className="btn" type="button" autoFocus onClick={() => setScreen('home')}>Retour aux niveaux <kbd>Entrée</kbd></button>}
+              {run.kind === 'random' && <button className="btn" type="button" autoFocus onClick={() => setScreen('home')}>Retour aux niveaux <kbd>Entrée</kbd></button>}
               <button className="btn ghost" type="button" onClick={() => start(run)}>Rejouer <kbd>R</kbd></button>
               {run.kind === 'level' && <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>}
             </div>
@@ -733,7 +720,7 @@ function App() {
               <p className="eyebrow">Les raccourcis de la partie</p>
               <ul className="recap">
                 {missions.map((m, i) => (
-                  <li key={i}><span>{run.kind === 'daily' && last.log[i] ? `${square(last.log[i])} ` : ''}{missionLabel(m)}</span><Keys opts={[m.hint()[0]]} /></li>
+                  <li key={i}><span>{run.kind === 'random' && last.log[i] ? `${square(last.log[i])} ` : ''}{missionLabel(m)}</span><Keys opts={[m.hint()[0]]} /></li>
                 ))}
               </ul>
             </div>
