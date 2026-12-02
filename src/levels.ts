@@ -23,8 +23,8 @@ export type Mission = {
 export type TrackId = 'partout' | 'docs';
 export type Level = { id: string; track: TrackId; title: string; skills: string; emoji: string; par: number; missions: Mission[] };
 export const TRACKS: { id: TrackId; title: string; lead: string }[] = [
-  { id: 'partout', title: 'Partout', lead: 'Les raccourcis qui marchent dans presque tous les éditeurs de texte, Docs compris.' },
-  { id: 'docs', title: 'Dans Docs', lead: 'Les raccourcis propres à Docs et à son éditeur BlockNote : blocs, titres, menu /, commentaires.' },
+  { id: 'partout', title: 'Raccourcis génériques', lead: 'Les raccourcis qui marchent dans presque tous les éditeurs de texte, Docs compris.' },
+  { id: 'docs', title: 'Raccourcis dans Docs', lead: 'Les raccourcis propres à Docs et à son éditeur BlockNote : blocs, titres, menu /, commentaires.' },
 ];
 
 export const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);

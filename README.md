@@ -7,8 +7,8 @@ La souris marche, mais chaque clic coûte 5 secondes. Le clavier, lui, est gratu
 ## Ce qu’il y a dedans
 
 - **Deux parcours de 4 niveaux**, ouverts dès le départ, chacun débloqué dans l’ordre :
-  - **Partout** : les raccourcis qui marchent dans presque tous les éditeurs (se déplacer, sélectionner, mettre en forme, corriger) ;
-  - **Dans Docs** : ceux propres à Docs et à BlockNote (structurer, blocs, commandes `/` et émojis, commenter).
+  - **Raccourcis génériques** : les raccourcis qui marchent dans presque tous les éditeurs (se déplacer, sélectionner, mettre en forme, corriger) ;
+  - **Raccourcis dans Docs** : ceux propres à Docs et à BlockNote (structurer, blocs, commandes `/` et émojis, commenter).
 - **Étoiles** par niveau : une pour finir, une sans clic de souris, une sous le temps de référence.
 - **Défi aléatoire** : une mission tirée au sort dans chaque niveau, à chaque partie. Missions plus faciles sur les niveaux pas encore joués, plus difficiles sur ceux réussis à 3 étoiles. Résultat en grille 🟩 🟨 🟥 et record personnel.
 - **Classement partagé**, proposé après le premier niveau : pseudo facultatif, e-mail facultatif pour recevoir les lots (jamais affiché), départage par niveaux terminés puis temps total. On peut le rejoindre, modifier son profil ou le quitter depuis l’accueil. Il ne marche que sur la page publiée (et `localhost`) ; ouvert en fichier local, le jeu garde ses scores dans le navigateur.
