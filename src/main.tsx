@@ -536,13 +536,13 @@ function App() {
   // Keyboard: Escape quits a run or goes home, R replays, digits 1 to 8 pick a level, A the random challenge.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Escape leaves the result and final screens even from the share text box.
+      if ((screen === 'result' || screen === 'final') && e.key === 'Escape') { e.preventDefault(); quit(); return; }
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
       if (screen === 'result') {
         if (e.key === 'r' || e.key === 'R') { e.preventDefault(); start(run); }
-        if (e.key === 'Escape') { e.preventDefault(); setScreen('home'); }
       }
-      if (screen === 'final' && e.key === 'Escape') { e.preventDefault(); setScreen('home'); }
       if (screen === 'home') {
         if (/^[1-9]$/.test(e.key) && +e.key <= LEVELS.length) { e.preventDefault(); start({ kind: 'level', level: +e.key - 1 }); }
         if (e.key === 'a' || e.key === 'A') { e.preventDefault(); start({ kind: 'random' }); }
@@ -692,6 +692,7 @@ function App() {
       {screen === 'result' && last && (
         <div className="overlay">
           <div className="card wide">
+            <button type="button" className="quit card-quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>
             <span className="eyebrow">{run.kind === 'level' ? `Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}` : 'Défi aléatoire'}</span>
             <div className="end-grid">
               <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge : ${runTitle}`} /> : <div className="badge-img ph-badge" />}</div>

@@ -79,7 +79,13 @@ let failed = false;
   console.log('random eyebrow:', await p.textContent('.card .eyebrow'), '| share:\n' + await p.inputValue('#share-text'));
   await K.press('r'); await w(2900); await playRun('RANDOM replay');
   console.log('replay eyebrow:', await p.textContent('.card .eyebrow'));
-  await K.press('Enter'); await w(600);
+  // Leaving the result screen: Escape (even from the share box), then the card's cross.
+  await p.focus('#share-text'); await K.press('Escape'); await w(500);
+  const resultEsc = await p.isVisible('.levels');
+  await K.press('1'); await w(2900); await playRun('L1 again'); await p.click('.card-quit'); await w(500);
+  const resultCross = await p.isVisible('.levels');
+  console.log('result → Escape:', resultEsc, '| cross:', resultCross);
+  if (!resultEsc || !resultCross) failed = true;
   console.log('home random side:', (await p.textContent('.daily-side')).trim());
   // Quitting: Escape mid-run, the cross, and the brand link all go home without finishing the run.
   const home = () => p.isVisible('.levels');
