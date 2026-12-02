@@ -353,6 +353,8 @@ const prevInTrack = (i: number) => (i > 0 && LEVELS[i - 1].track === LEVELS[i].t
 const isUnlocked = (results: Results, i: number) => prevInTrack(i) < 0 || !!resultOf(results, prevInTrack(i)) || !!resultOf(results, i);
 const trackLevels = (t: TrackId) => LEVELS.map((lv, i) => [lv, i] as [Level, number]).filter(([lv]) => lv.track === t);
 
+const EDITOR_POPUPS = '.bn-suggestion-menu, .bn-toolbar, .bn-thread, .mantine-Popover-dropdown, .mantine-Menu-dropdown, [role="dialog"]';
+
 function App() {
   const [screen, setScreen] = useState<Screen>('home');
   // Players are not asked for a name any more; returning players keep the one they saved.
@@ -387,6 +389,9 @@ function App() {
   const currentMission = useRef<Mission | undefined>(undefined);
   const timerEl = useRef<HTMLSpanElement>(null);
   const hintEl = useRef<HTMLDivElement>(null);
+  // Pending countdown and next-mission timers, cleared when the player quits.
+  const timers = useRef<number[]>([]);
+  const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
 
   const level = run.kind === 'level' ? run.level : -1;
   const L = run.kind === 'level' ? LEVELS[run.level] : null;
@@ -425,6 +430,7 @@ function App() {
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       const target = e.target as Element | null;
+      if (target?.closest?.('.quit, .brand')) return;
       if (currentMission.current?.comments && target?.closest?.('.bn-thread-mark, [aria-label="Ajouter un commentaire"]')) {
         showToast('🖱️ Clic offert : Docs n’a pas encore de raccourci pour ça.');
         return;
@@ -452,8 +458,8 @@ function App() {
     (document.activeElement as HTMLElement | null)?.blur?.();
     setScreen('countdown');
     const steps = ['3', '2', '1', 'Go !'];
-    steps.forEach((s, i) => setTimeout(() => setCount(s), i * 600));
-    setTimeout(() => { t0.current = performance.now(); missionStart.current = t0.current; setScreen('play'); }, steps.length * 600);
+    steps.forEach((s, i) => later(() => setCount(s), i * 600));
+    later(() => { t0.current = performance.now(); missionStart.current = t0.current; setScreen('play'); }, steps.length * 600);
   };
 
   const finish = useCallback(() => {
@@ -485,13 +491,20 @@ function App() {
   const onDone = useCallback(() => {
     log.current = [...log.current, { clicks: missionClicks.current, hinted: hinted.current }];
     setWon(true);
-    setTimeout(() => {
+    later(() => {
       setWon(false); setSabotaged(false);
       missionStart.current = performance.now(); missionClicks.current = 0; hinted.current = false;
       if (mi + 1 < missions.length) setMi(mi + 1);
       else finish();
     }, 450);
   }, [mi, missions.length, finish]);
+  // Leave the run (or any screen) and go back home, dropping pending timers.
+  const quit = () => {
+    timers.current.forEach(clearTimeout); timers.current = [];
+    setWon(false); setSabotaged(false);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setScreen('home');
+  };
   const onSabotage = useCallback(() => { setSabotaged(true); missionStart.current = performance.now(); showToast('🐈 Le chat a marché sur le clavier !'); }, []);
 
   // Badges.
@@ -523,7 +536,19 @@ function App() {
     return () => { cancelled = true; };
   }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keyboard on menus: R replays, Escape goes home, digits 1 to 8 pick a level, J the daily.
+  // During a run, Escape quits, unless an editor pop-up is open: then Escape closes it as usual.
+  // It listens before the editor, which always swallows Escape.
+  useEffect(() => {
+    if (screen !== 'play' && screen !== 'countdown') return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector(EDITOR_POPUPS)) return;
+      e.preventDefault(); e.stopPropagation(); quit();
+    };
+    addEventListener('keydown', onEsc, true);
+    return () => removeEventListener('keydown', onEsc, true);
+  }, [screen]);
+
+  // Keyboard: Escape quits a run or goes home, R replays, digits 1 to 8 pick a level, J the daily.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -573,7 +598,7 @@ function App() {
       {toast && <div className="toast" role="status" key={toast.id}>{toast.msg}</div>}
 
       <header className="hud">
-        <div className="brand"><span className="brand-icon" aria-hidden="true">⌨️</span>Défi clavier · Docs</div>
+        <a className="brand" href="#" title="Retour à l’accueil" onClick={(e) => { e.preventDefault(); quit(); }}><span className="brand-icon" aria-hidden="true">⌨️</span>Défi clavier · Docs</a>
         {(screen === 'play' || screen === 'result') && (
           <>
             <div className="dots" aria-hidden="true">
@@ -585,6 +610,7 @@ function App() {
             </div>
           </>
         )}
+        {screen !== 'home' && <button type="button" className="quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>}
         {screen === 'home' && <span className="stars-total">{streakNow > 0 && `🔥 ${streakNow} j · `}{totalStars} / {TOTAL_STARS} ★</span>}
       </header>
 

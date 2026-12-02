@@ -81,6 +81,16 @@ let failed = false;
   console.log('replay eyebrow:', await p.textContent('.card .eyebrow'));
   await K.press('Enter'); await w(600);
   console.log('home daily side:', (await p.textContent('.daily-side')).trim());
+  // Quitting: Escape mid-run, the cross, and the brand link all go home without finishing the run.
+  const home = () => p.isVisible('.levels');
+  await K.press('1'); await w(2900); await K.press('Escape'); await w(400);
+  const escHome = await home(); await w(500); const escStays = await home();
+  await K.press('2'); await w(1000); await p.click('.quit'); await w(400);
+  const crossHome = await home(); await w(2500); const crossStays = await home();
+  await K.press('1'); await w(2900); await p.click('.brand'); await w(400);
+  const brandHome = await home();
+  console.log('quit → Escape:', escHome && escStays, '| cross (during countdown):', crossHome && crossStays, '| brand link:', brandHome);
+  if (!(escHome && escStays && crossHome && crossStays && brandHome)) failed = true;
   console.log('errors:', errs.slice(0, 6));
   await b.close();
   if (failed || errs.length) { console.error('FAILED'); process.exitCode = 1; } else console.log('OK');
