@@ -86,7 +86,7 @@ function readDefi(): Defi {
   if (!m) return null;
   const lv = /^[pd]\d$/.test(m[2]) ? levelIndex(m[2]) : /^\d$/.test(m[2]) ? levelIndex(LEGACY[+m[2]]?.[0] || '') : m[2];
   if (lv === -1) return null;
-  return { name: unslug(m[1]), level: lv, secs: +m[3] };
+  return { name: m[1] === 'anonyme' ? 'Quelqu’un' : unslug(m[1]), level: lv, secs: +m[3] };
 }
 const baseUrl = () => SHARE_URL || location.href.split('#')[0];
 
@@ -355,8 +355,8 @@ const trackLevels = (t: TrackId) => LEVELS.map((lv, i) => [lv, i] as [Level, num
 
 function App() {
   const [screen, setScreen] = useState<Screen>('home');
-  const [name, setName] = useState<string>(() => store.get<string>('lave2.name') || '');
-  const [nameErr, setNameErr] = useState('');
+  // Players are not asked for a name any more; returning players keep the one they saved.
+  const name = store.get<string>('lave2.name') || '';
   const [results, setResults] = useState<Results>(loadResults);
   const [daily, setDaily] = useState<Daily | null>(() => store.get<Daily>('lave2.daily'));
   const [streak, setStreak] = useState<Streak>(() => store.get<Streak>('lave2.streak') || { last: 0, count: 0 });
@@ -387,7 +387,6 @@ function App() {
   const currentMission = useRef<Mission | undefined>(undefined);
   const timerEl = useRef<HTMLSpanElement>(null);
   const hintEl = useRef<HTMLDivElement>(null);
-  const nameInput = useRef<HTMLInputElement>(null);
 
   const level = run.kind === 'level' ? run.level : -1;
   const L = run.kind === 'level' ? LEVELS[run.level] : null;
@@ -445,12 +444,9 @@ function App() {
   }, [screen]);
 
   const start = (next: Run) => {
-    const n = name.trim();
-    if (!n) { setNameErr('Entrez votre prénom : il figurera sur votre badge.'); setScreen('home'); setTimeout(() => nameInput.current?.focus()); return; }
     if (next.kind === 'level' && !isUnlocked(results, next.level) && !(defi && defi.level === next.level)) {
       showToast(`🔒 Terminez d’abord le niveau ${prevInTrack(next.level) + 1}.`); return;
     }
-    store.set('lave2.name', n);
     setRun(next); setMi(0); setClicks(0); clicksRef.current = 0; missionClicks.current = 0; hinted.current = false; log.current = [];
     penalty.current = 0; setWon(false); setSabotaged(false); setBadge(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -599,13 +595,9 @@ function App() {
             <p className="lead">Deux parcours dans le vrai éditeur de Docs : les raccourcis qui marchent partout, et ceux propres à Docs. Plus un défi chaque jour. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
             {defiText && <div className="defi">{defiText}</div>}
             <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start(defi && typeof defi.level === 'string' && defi.level.startsWith('j') ? { kind: 'daily' } : { kind: 'level', level: startLevel }); }} noValidate>
-              <label htmlFor="name">Votre prénom, pour le badge</label>
               <div className="row">
-                <input id="name" ref={nameInput} type="text" maxLength={24} autoComplete="given-name" placeholder="Camille" autoFocus={!name.trim()}
-                  value={name} onChange={(e) => { setName(e.target.value); setNameErr(''); }} />
-                <button className="btn" type="submit">{allDone && !defi ? 'Voir mon badge final' : startLevel === 0 && !resultOf(results, 0) ? 'Commencer au niveau 1' : `Continuer au niveau ${startLevel + 1}`} <kbd>Entrée</kbd></button>
+                <button className="btn" type="submit" autoFocus>{allDone && !defi ? 'Voir mon badge final' : startLevel === 0 && !resultOf(results, 0) ? 'Commencer au niveau 1' : `Continuer au niveau ${startLevel + 1}`} <kbd>Entrée</kbd></button>
               </div>
-              <p className="err">{nameErr}</p>
             </form>
             <p className="small coarse-note">Ce défi se joue avec un clavier physique : branchez-en un ou revenez sur ordinateur.</p>
           </section>
@@ -660,7 +652,7 @@ function App() {
               <li><b>🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
             </ul>
             {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>Voir mon badge final</button>}
-            <p className="small">Éditeur BlockNote 0.57, celui de Docs. Votre prénom et vos scores restent dans votre navigateur. <a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
+            <p className="small">Éditeur BlockNote 0.57, celui de Docs. Vos scores restent dans votre navigateur. <a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
           </section>
         </main>
       )}

@@ -82,7 +82,6 @@ input[type="text"]:focus { outline: none; border-color: var(--lava-1); box-shado
 .btn kbd { font-size: .72em; }
 .small { font-size: .88rem; color: var(--ash); margin: 0; }
 .small a, .card a { color: var(--lava-1); }
-.err { color: var(--lava-1); font-size: .88rem; min-height: 1.3em; margin: 0; }
 .coarse-note { display: none; }
 @media (pointer: coarse) and (hover: none) { .coarse-note { display: block; } }
 

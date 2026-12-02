@@ -9,7 +9,7 @@ let failed = false;
   const K = p.keyboard, w = (ms = 650) => p.waitForTimeout(ms);
   const press = async (k, n = 1) => { for (let i = 0; i < n; i++) { await K.press(k); await w(70); } };
   console.log('tracks:', await p.$$eval('.track h2', e => e.map(x => x.textContent).join(' + ')), '| locked cards:', await p.$$eval('.level.locked', e => e.length), '| daily card:', (await p.textContent('.daily .lvl-n')).trim());
-  await p.fill('#name', 'Virgile'); await p.locator('#name').blur(); await K.press('2'); await w(400);
+  await K.press('2'); await w(400);
   console.log('press 2 while locked → toast:', await p.textContent('.toast').catch(() => 'none'), '| screen still home:', await p.isVisible('.levels'));
   const text = () => p.textContent('.mission-text');
   const S = {
