@@ -436,7 +436,7 @@ const EDITOR_POPUPS = '.bn-suggestion-menu, .bn-toolbar, .bn-thread, .mantine-Po
 function App() {
   const [screen, setScreen] = useState<Screen>('home');
   // Players are not asked for a name any more; returning players keep the one they saved.
-  const name = store.get<string>('lave2.name') || '';
+  const [name] = useState(() => store.get<string>('lave2.name') || '');
   const [results, setResults] = useState<Results>(loadResults);
   const [randomBest, setRandomBest] = useState<RandomBest | null>(() => store.get<RandomBest>('lave3.random'));
   const [picked, setPicked] = useState<Picked[]>([]);
@@ -451,6 +451,7 @@ function App() {
   const [shake, setShake] = useState(false);
   const [last, setLast] = useState<{ ms: number; clicks: number; stars: number; best: boolean; log: MissionLog[] } | null>(null);
   const [badge, setBadge] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
+  useEffect(() => () => { if (badge) URL.revokeObjectURL(badge.url); }, [badge]);
   const defi = useMemo(readDefi, []);
   // Shared leaderboard: asked once, after the first level finished.
   const [member, setMember] = useState<Membership>(loadMembership);
@@ -505,12 +506,14 @@ function App() {
   // Timer + hint visibility.
   useEffect(() => {
     if (screen !== 'play') return;
-    let raf = 0;
+    let raf = 0, shownTime = '', shownHint: boolean | null = null;
+    // Touch the page only when the tenth of a second or the hint changes.
     const tick = (now: number) => {
-      if (timerEl.current) timerEl.current.textContent = fmt(now - t0.current + penalty.current);
+      const time = fmt(now - t0.current + penalty.current);
+      if (timerEl.current && time !== shownTime) { timerEl.current.textContent = time; shownTime = time; }
       const show = now - missionStart.current > HINT_DELAY && !won && (!M?.sabotage || sabotaged);
       if (show) hinted.current = true;
-      if (hintEl.current) hintEl.current.classList.toggle('show', show);
+      if (hintEl.current && show !== shownHint) { hintEl.current.classList.toggle('show', show); shownHint = show; }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -604,7 +607,8 @@ function App() {
   // Badges.
   useEffect(() => {
     let cancelled = false;
-    const done = (c: HTMLCanvasElement) => { if (!cancelled) setBadge({ canvas: c, url: c.toDataURL('image/png') }); };
+    // toBlob encodes the PNG off the main thread, unlike toDataURL.
+    const done = (c: HTMLCanvasElement) => c.toBlob((b) => { if (!cancelled && b) setBadge({ canvas: c, url: URL.createObjectURL(b) }); }, 'image/png');
     if (screen === 'result' && last && run.kind === 'level') {
       void drawBadge({
         kicker: `Niveau ${run.level + 1} · Défi clavier Docs`, title: LEVELS[run.level].title, name: name.trim(),

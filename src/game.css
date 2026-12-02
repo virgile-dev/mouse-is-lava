@@ -144,7 +144,7 @@ input[type="text"]:focus, input[type="email"]:focus { outline: none; border-colo
 
 /* Overlays */
 .overlay {
-  position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: rgba(22, 19, 27, .84); backdrop-filter: blur(3px);
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: rgba(22, 19, 27, .9);
   padding: calc(env(safe-area-inset-top, 0px) + 32px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 32px) max(16px, env(safe-area-inset-left, 0px));
   display: flex; align-items: flex-start; justify-content: center;
 }
