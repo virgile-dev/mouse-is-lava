@@ -725,7 +725,7 @@ function App() {
       {screen === 'home' && (
         <main className="home">
           <section className="hero">
-            <h1 className="title-xl">La souris,<br />c’est de la <em>lave.</em></h1>
+            <h1 className="title-xl">La souris <span className="title-emoji" aria-hidden="true">🖱️</span>,<br />c’est de la <em>lave</em> <span className="title-emoji" aria-hidden="true">🌋</span><em>.</em></h1>
             <p className="lead">Deux parcours dans le vrai éditeur de Docs : les raccourcis qui marchent partout, et ceux propres à Docs. Plus un défi aléatoire, renouvelé à chaque partie. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
             {defiText && <div className="defi">{defiText}</div>}
             <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start({ kind: 'level', level: startLevel }); }} noValidate>
