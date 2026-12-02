@@ -668,7 +668,6 @@ function App() {
             <div className={`sheet${shake ? ' shake' : ''}`}>
               <div className="chrome">
                 <span className="crumbs">Mes documents › Compte rendu du comité</span>
-                <span className="av me">{(name.trim()[0] || 'V').toUpperCase()}</span>
               </div>
               {screen === 'play' && M && (
                 <MissionEditor key={`${run.kind}-${level}-${mi}`} mission={M} me={name.trim()} onDone={onDone} onSabotage={onSabotage} />

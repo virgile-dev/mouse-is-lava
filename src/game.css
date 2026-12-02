@@ -121,8 +121,6 @@ input[type="text"]:focus { outline: none; border-color: var(--lava-1); box-shado
 @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px) rotate(-.4deg); } 75% { transform: translateX(6px) rotate(.4deg); } }
 .chrome { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--rule); font-size: .82rem; color: var(--ink-soft); }
 .crumbs { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .75rem; color: #fff; flex: none; }
-.av.me { background: #3d4fe0; }
 .sheet .bn-container { padding-block: 24px 40px; }
 .sheet .bn-editor { background: transparent; font-size: 1.05rem; }
 .sheet-empty { min-height: 260px; }
