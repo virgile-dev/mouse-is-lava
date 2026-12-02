@@ -121,7 +121,7 @@ input[type="text"]:focus, input[type="email"]:focus { outline: none; border-colo
 .legend { margin: 0; font-size: .85rem; color: var(--ash); }
 .hint-label { color: var(--lava-1); font-weight: 700; font-size: .85rem; }
 
-.sheet { position: relative; background: var(--paper); color: var(--ink); border-radius: 10px; box-shadow: 0 30px 80px -20px rgba(255, 122, 26, .35), 0 2px 0 rgba(0,0,0,.2); min-height: 320px; }
+.sheet { position: relative; z-index: 3; background: var(--paper); color: var(--ink); border-radius: 10px; box-shadow: 0 30px 80px -20px rgba(255, 122, 26, .35), 0 2px 0 rgba(0,0,0,.2); min-height: 320px; }
 .sheet.shake { animation: shake .35s; }
 @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px) rotate(-.4deg); } 75% { transform: translateX(6px) rotate(.4deg); } }
 .chrome { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--rule); font-size: .82rem; color: var(--ink-soft); }
@@ -131,7 +131,8 @@ input[type="text"]:focus, input[type="email"]:focus { outline: none; border-colo
 .sheet-empty { min-height: 260px; }
 
 /* Effects */
-#lava { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 300px; z-index: 0; pointer-events: none; }
+/* In front of the page content; the editor sheet stays in front of it. */
+#lava { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 300px; z-index: 2; pointer-events: none; }
 .flash { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: radial-gradient(ellipse at 50% 100%, rgba(232, 54, 79, .55), rgba(255, 122, 26, .15) 60%, transparent); opacity: 0; }
 .flash.on { animation: flash .6s; }
 @keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }

@@ -135,37 +135,98 @@ const LAYERS = [
   { c: '#ff7a1a', amp: 7, len: 150, sp: 1.1, off: 22 },
   { c: '#ffb52e', amp: 4, len: 90, sp: -1.6, off: 36 },
 ];
+type Layer = (typeof LAYERS)[number];
+// Height of a wave layer at x (canvas pixels), around its rest line y0.
+const waveY = (L: Layer, x: number, y0: number, t: number, dpr: number) => y0
+  + Math.sin((x / (L.len * dpr)) * Math.PI * 2 + t * L.sp * 2) * L.amp * dpr
+  + Math.sin(x / (L.len * 0.37 * dpr) + t * L.sp) * L.amp * 0.4 * dpr;
+// Mice adrift on the lava: they ride the second layer, so the layers in
+// front cover their bottom half. Each has its own drift speed, size and bob.
+const MICE = [
+  { at: 0.08, sp: 9, size: 26, bob: 0 },
+  { at: 0.3, sp: -6, size: 22, bob: 1.7 },
+  { at: 0.52, sp: 12, size: 28, bob: 3.1 },
+  { at: 0.74, sp: -9, size: 24, bob: 4.4 },
+  { at: 0.93, sp: 7, size: 21, bob: 5.6 },
+];
+const MOUSE_LAYER = 1;
+// The mouse emoji drawn once per size: drawing color emoji text every frame is slow.
+function mouseSprite(size: number) {
+  const pad = Math.ceil(size * 0.3), c = document.createElement('canvas');
+  c.width = c.height = size + pad * 2;
+  const x = c.getContext('2d')!;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  x.fillText('🖱️', c.width / 2, c.height / 2);
+  return c;
+}
 function Lava({ level }: { level: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const target = useRef(level);
+  const wake = useRef<() => void>(() => {});
   target.current = level;
+  useEffect(() => { wake.current(); }, [level]);
   useEffect(() => {
     const cv = ref.current!, cx = cv.getContext('2d')!;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let dpr = 1, cur = target.current, raf = 0;
-    const size = () => { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(300 * dpr); };
-    size(); addEventListener('resize', size);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let dpr = 1, cur = target.current, raf = 0, sprites: HTMLCanvasElement[] = [];
+    const size = () => {
+      dpr = Math.min(1.5, devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(300 * dpr);
+      sprites = MICE.map((m) => mouseSprite(Math.round(m.size * dpr)));
+      wake.current();
+    };
+    // On a narrow screen, fewer mice, so they do not crowd.
+    const drawMice = (L: Layer, y0: number, w: number, t: number) => {
+      const shown = Math.max(2, Math.min(MICE.length, Math.round(w / dpr / 260)));
+      const span = w + 80 * dpr;
+      for (let i = 0; i < shown; i++) {
+        const m = MICE[i], s = sprites[i];
+        const x = ((((m.at * span + t * m.sp * dpr) % span) + span) % span) - 40 * dpr;
+        const y = waveY(L, x, y0, t, dpr);
+        const slope = Math.atan2(waveY(L, x + 6 * dpr, y0, t, dpr) - waveY(L, x - 6 * dpr, y0, t, dpr), 12 * dpr);
+        cx.setTransform(1, 0, 0, 1, x, y - m.size * 0.18 * dpr + Math.sin(t * 1.3 + m.bob) * 2 * dpr);
+        cx.rotate(slope + Math.sin(t * 0.9 + m.bob) * 0.12);
+        cx.drawImage(s, -s.width / 2, -s.height / 2);
+      }
+      cx.setTransform(1, 0, 0, 1, 0, 0);
+    };
+    // With reduced motion the lava stands still: it is drawn only while its level moves.
+    // It also stops while the tab is hidden. The slow waves need no more than 30 frames a second.
+    let last = 0;
     const draw = (now: number) => {
-      cur += (target.current - cur) * 0.06;
+      raf = 0;
+      if (document.hidden) { last = 0; return; }
+      const reduce = motion.matches;
+      if (last && now - last < 30) { raf = requestAnimationFrame(draw); return; }
+      const dt = last ? Math.min(100, now - last) : 16.7;
+      last = now;
+      cur += (target.current - cur) * (1 - Math.pow(0.94, dt / 16.7));
+      if (Math.abs(target.current - cur) < 0.3) cur = target.current;
       const w = cv.width, h = cv.height, t = reduce ? 0 : now / 1000, top = h - cur * dpr;
       cx.clearRect(0, 0, w, h);
       const g = cx.createLinearGradient(0, top - 90 * dpr, 0, top);
       g.addColorStop(0, 'rgba(255,122,26,0)'); g.addColorStop(1, 'rgba(255,122,26,.3)');
       cx.fillStyle = g; cx.fillRect(0, top - 90 * dpr, w, 90 * dpr);
-      for (const L of LAYERS) {
+      LAYERS.forEach((L, i) => {
         const y0 = top + L.off * dpr;
         cx.beginPath(); cx.moveTo(0, h);
-        for (let x = 0; x <= w + 8 * dpr; x += 8 * dpr) {
-          const y = y0 + Math.sin((x / (L.len * dpr)) * Math.PI * 2 + t * L.sp * 2) * L.amp * dpr
-            + Math.sin(x / (L.len * 0.37 * dpr) + t * L.sp) * L.amp * 0.4 * dpr;
-          cx.lineTo(x, y);
-        }
+        for (let x = 0; x <= w + 8 * dpr; x += 8 * dpr) cx.lineTo(x, waveY(L, x, y0, t, dpr));
         cx.lineTo(w, h); cx.closePath(); cx.fillStyle = L.c; cx.fill();
-      }
-      raf = requestAnimationFrame(draw);
+        if (i === MOUSE_LAYER) drawMice(L, y0, w, t);
+      });
+      if (!reduce || cur !== target.current) raf = requestAnimationFrame(draw);
     };
-    raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); removeEventListener('resize', size); };
+    wake.current = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    size();
+    addEventListener('resize', size);
+    document.addEventListener('visibilitychange', wake.current);
+    motion.addEventListener('change', wake.current);
+    return () => {
+      cancelAnimationFrame(raf); removeEventListener('resize', size);
+      document.removeEventListener('visibilitychange', wake.current);
+      motion.removeEventListener('change', wake.current);
+      wake.current = () => {};
+    };
   }, []);
   return <canvas id="lava" ref={ref} aria-hidden="true" />;
 }
