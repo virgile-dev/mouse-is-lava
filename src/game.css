@@ -118,6 +118,7 @@ input[type="text"]:focus { outline: none; border-color: var(--lava-1); box-shado
 .mission-text { font-family: var(--f-display); font-weight: 600; font-size: 1.4rem; line-height: 1.25; margin: 0; }
 .hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 2em; opacity: 0; transition: opacity .3s; font-size: .95rem; }
 .hint.show { opacity: 1; }
+.legend { margin: 0; font-size: .85rem; color: var(--ash); }
 .hint-label { color: var(--lava-1); font-weight: 700; font-size: .85rem; }
 
 .sheet { position: relative; background: var(--paper); color: var(--ink); border-radius: 10px; box-shadow: 0 30px 80px -20px rgba(255, 122, 26, .35), 0 2px 0 rgba(0,0,0,.2); min-height: 320px; }

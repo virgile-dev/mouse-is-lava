@@ -358,6 +358,8 @@ type RandomBest = { ms: number; grid: string };
 type Screen = 'home' | 'countdown' | 'play' | 'result' | 'final';
 type Run = { kind: 'level'; level: number } | { kind: 'random' };
 type MissionLog = { clicks: number; hinted: boolean };
+// What each square means, always shown on the game screen.
+const SquareLegend = () => <p className="legend">🟩 sans aide · 🟨 avec l’indice · 🟥 avec la souris</p>;
 const square = (m: MissionLog) => (m.clicks ? '🟥' : m.hinted ? '🟨' : '🟩');
 const missionLabel = (m: Mission) => (typeof m.text === 'function' ? 'Annuler la bêtise du chat' : m.text.replace(/\.$/, ''));
 // Each track unlocks in order; both tracks are open from the start.
@@ -696,6 +698,7 @@ function App() {
               <span className="eyebrow">{runTitle} · Mission {mi + 1} / {missions.length}</span>
               <p className="mission-text">{M ? (typeof M.text === 'function' ? M.text({ sabotaged }) : M.text) : ''}</p>
               <div className="hint" ref={hintEl}><span className="hint-label">Indice</span>{M && <Keys opts={M.hint()} />}</div>
+              <SquareLegend />
             </div>
             <div className={`sheet${shake ? ' shake' : ''}`}>
               <div className="chrome">
