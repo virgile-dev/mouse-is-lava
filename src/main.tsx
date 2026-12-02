@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { CAMILLE, LocalThreadStore, ME, avatar } from './comments';
+import { Board, JoinForm, Membership, ONLINE, join, leave, loadMembership, saveMembership, sendScore, updateProfile, useBoard } from './leaderboard';
 import { LEVELS, Level, Mission, Option, TRACKS, TrackId, isMac } from './levels';
 
 // ---------- Constants ----------
@@ -389,6 +390,25 @@ function App() {
   const [last, setLast] = useState<{ ms: number; clicks: number; stars: number; best: boolean; log: MissionLog[] } | null>(null);
   const [badge, setBadge] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const defi = useMemo(readDefi, []);
+  // Shared leaderboard: asked once, after the first level finished.
+  const [member, setMember] = useState<Membership>(loadMembership);
+  const profile = member && member !== 'out' ? member : null;
+  const [joinOpen, setJoinOpen] = useState(false); // the form on the home page
+  const [justJoined, setJustJoined] = useState(false);
+  const board = useBoard(ONLINE, profile);
+  const setMembership = (m: Membership) => { saveMembership(m); setMember(m); };
+  const localScores = (r: Results) => Object.entries(r).map(([niveau, x]) => ({ niveau, ms: Math.round(x.ms), etoiles: x.stars, clics: x.clicks }));
+  const onJoin = async (nom: string, email: string) => {
+    const p = profile ? await updateProfile(profile, nom, email) : await join(nom, email, localScores(results));
+    setMembership(p); setJoinOpen(false); setJustJoined(true);
+    void board.refresh();
+  };
+  const onLeave = async () => {
+    if (!profile || !confirm('Quitter le classement ? Votre pseudo, vos temps et votre e-mail seront supprimés du classement.')) return;
+    try { await leave(profile); } catch { showToast('Le classement ne répond pas. Réessayez dans un moment.'); return; }
+    setMembership('out'); setJoinOpen(false);
+    void board.refresh();
+  };
 
   const t0 = useRef(0);
   const missionStart = useRef(0);
@@ -487,6 +507,8 @@ function App() {
       const next = better ? { ...results, [id]: { ms, clicks: c, stars } } : results;
       store.set('lave3.results', next); setResults(next);
       setLast({ ms, clicks: c, stars, best: better, log: log.current });
+      setJustJoined(false);
+      if (profile && better && ONLINE) void sendScore(profile, { niveau: id, ms: Math.round(ms), etoiles: stars, clics: c }).then(() => board.refresh());
     } else {
       const best = !randomBest || ms < randomBest.ms;
       if (best) {
@@ -496,7 +518,7 @@ function App() {
       setLast({ ms, clicks: c, stars: 0, best, log: log.current });
     }
     setScreen('result');
-  }, [run, results, randomBest]);
+  }, [run, results, randomBest, profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onDone = useCallback(() => {
     log.current = [...log.current, { clicks: missionClicks.current, hinted: hinted.current }];
@@ -678,6 +700,29 @@ function App() {
             );
           })}
 
+          {ONLINE && (
+            <section className="track leaderboard" aria-labelledby="lb-title">
+              <div className="track-head">
+                <h2 id="lb-title">Classement</h2>
+                {profile && <span className="stars-total">Vous : {profile.nom}</span>}
+              </div>
+              <p className="small">Les plus rapides sur les {LEVELS.length} niveaux recevront des stickers et une surprise 🎁 Rang : niveaux terminés, puis temps total de vos meilleurs temps.</p>
+              <Board {...board} total={LEVELS.length} />
+              {joinOpen ? (
+                <JoinForm initial={profile || undefined} submitLabel={profile ? 'Enregistrer' : 'Rejoindre le classement'} cancelLabel="Annuler" onSubmit={onJoin} onCancel={() => setJoinOpen(false)} />
+              ) : (
+                <div className="row">
+                  {profile ? (
+                    <>
+                      <button className="btn ghost" type="button" onClick={() => setJoinOpen(true)}>Modifier mon pseudo ou mon e-mail</button>
+                      <button className="btn ghost" type="button" onClick={onLeave}>Quitter le classement</button>
+                    </>
+                  ) : <button className="btn ghost" type="button" onClick={() => setJoinOpen(true)}>Rejoindre le classement</button>}
+                </div>
+              )}
+            </section>
+          )}
+
           <section className="howto">
             <p className="eyebrow">Comment ça marche</p>
             <ul className="rules">
@@ -686,7 +731,7 @@ function App() {
               <li><b>🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
             </ul>
             {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>Voir mon badge final</button>}
-            <p className="small">Éditeur BlockNote 0.57, celui de Docs. Vos scores restent dans votre navigateur. <a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
+            <p className="small">Éditeur BlockNote 0.57, celui de Docs. {profile ? 'Vos meilleurs temps sont envoyés au classement.' : 'Vos scores restent dans votre navigateur.'}{' '}<a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
           </section>
         </main>
       )}
@@ -738,6 +783,22 @@ function App() {
                 <CopyBadge badge={badge?.canvas || null} />
               </div>
             </div>
+            {run.kind === 'level' && ONLINE && (member === null || justJoined) && (
+              <section className="card-section join-card" aria-labelledby="join-title">
+                {justJoined ? (
+                  <>
+                    <h2 id="join-title" className="join-title">🏆 Vous êtes au classement, {profile?.nom}</h2>
+                    <Board {...board} total={LEVELS.length} />
+                  </>
+                ) : (
+                  <>
+                    <h2 id="join-title" className="join-title">🏆 Rejoindre le classement ?</h2>
+                    <p>Comparez vos temps avec les autres joueurs, anonymement ou avec votre e-mail. Les plus rapides sur les {LEVELS.length} niveaux recevront des stickers et une surprise 🎁</p>
+                    <JoinForm submitLabel="Rejoindre le classement" cancelLabel="Non merci" onSubmit={onJoin} onCancel={() => setMembership('out')} />
+                  </>
+                )}
+              </section>
+            )}
             <div className="row">
               {run.kind === 'level' && after(run.level) >= 0 && <button className="btn" type="button" autoFocus onClick={() => start({ kind: 'level', level: after(run.level) })}>Niveau {after(run.level) + 1} : {LEVELS[after(run.level)].title} <kbd>Entrée</kbd></button>}
               {run.kind === 'level' && after(run.level) < 0 && allDone && <button className="btn" type="button" autoFocus onClick={() => setScreen('final')}>Voir mon badge final <kbd>Entrée</kbd></button>}

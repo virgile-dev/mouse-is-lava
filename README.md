@@ -11,6 +11,7 @@ La souris marche, mais chaque clic coûte 5 secondes. Le clavier, lui, est gratu
   - **Dans Docs** : ceux propres à Docs et à BlockNote (structurer, blocs, commandes `/` et émojis, commenter).
 - **Étoiles** par niveau : une pour finir, une sans clic de souris, une sous le temps de référence.
 - **Défi aléatoire** : une mission tirée au sort dans chaque niveau, à chaque partie. Missions plus faciles sur les niveaux pas encore joués, plus difficiles sur ceux réussis à 3 étoiles. Résultat en grille 🟩 🟨 🟥 et record personnel.
+- **Classement partagé**, proposé après le premier niveau : pseudo facultatif, e-mail facultatif pour recevoir les lots (jamais affiché), départage par niveaux terminés puis temps total. On peut le rejoindre, modifier son profil ou le quitter depuis l’accueil. Il ne marche que sur la page publiée (et `localhost`) ; ouvert en fichier local, le jeu garde ses scores dans le navigateur.
 - **Badge** image et **lien de défi** (`#defi-<prénom>-<niveau | tout>-<secondes>`) à partager.
 
 Chaque mission vérifie l’état de l’éditeur, pas la méthode : clavier, Markdown, menu `/` ou souris, tout compte, seul le temps change.
@@ -37,7 +38,13 @@ SHARE_URL=https://claude.ai/artifact/… npm run build
 npm test
 ```
 
-Les tests jouent les 8 niveaux et le défi aléatoire au clavier dans Chromium (Playwright).
+Les tests jouent les 8 niveaux et le défi aléatoire au clavier dans Chromium (Playwright). Il faut Node 20 ou plus.
+
+```bash
+node tests/leaderboard.cjs
+```
+
+Teste le classement contre la vraie fonction et le vrai document Grist (sert `out/site` sur `localhost:8000`) : premier niveau, inscription, classement, départ. Le test supprime ses lignes en partant.
 
 ## Organisation du code
 
@@ -45,6 +52,8 @@ Les tests jouent les 8 niveaux et le défi aléatoire au clavier dans Chromium (
 |---|---|
 | `src/levels.ts` | Niveaux et missions : contenu de départ, position du curseur, indice, vérification |
 | `src/main.tsx` | Écrans, chrono, pénalités, défi aléatoire, badges, éditeur BlockNote configuré comme Docs |
+| `src/leaderboard.tsx` | Classement partagé : proposition après le premier niveau, formulaire, tableau, appels à l’API |
+| `api/` | API du classement : fonction Scaleway entre le jeu et Grist, qui garde la clé Grist (voir `api/README.md`) |
 | `src/comments.ts` | Fils de commentaires en mémoire pour le niveau « Commenter » |
 | `build.mjs` | Bundle esbuild en une seule page HTML |
 

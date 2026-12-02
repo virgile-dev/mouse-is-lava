@@ -73,11 +73,11 @@ kbd {
 form.start { display: flex; flex-direction: column; gap: 8px; }
 label { font-weight: 700; font-size: .92rem; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-input[type="text"] {
+input[type="text"], input[type="email"] {
   flex: 1 1 220px; min-width: 0; font: inherit; font-size: 1.1rem; padding: 12px 14px; border-radius: 10px;
   border: 1px solid var(--basalt-3); background: var(--basalt-2); color: var(--fg);
 }
-input[type="text"]:focus { outline: none; border-color: var(--lava-1); box-shadow: 0 0 0 3px rgba(255, 194, 58, .25); }
+input[type="text"]:focus, input[type="email"]:focus { outline: none; border-color: var(--lava-1); box-shadow: 0 0 0 3px rgba(255, 194, 58, .25); }
 .btn {
   border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 700; cursor: pointer; display: inline-flex; gap: 8px; align-items: center;
   background: linear-gradient(180deg, var(--lava-1), var(--lava-2)); color: #2a1206;
@@ -206,3 +206,20 @@ textarea { width: 100%; font: inherit; font-size: .9rem; background: var(--basal
   .daily { grid-template-columns: minmax(0, 1fr); }
   .daily-side { align-items: flex-start; }
 }
+
+/* Shared leaderboard: the opt-in after the first level, and the ranking on the home page. */
+.join-card { display: flex; flex-direction: column; gap: 12px; }
+.join-card p { margin: 0; }
+.join-title { font-family: var(--f-display); font-weight: 800; font-size: 1.3rem; margin: 0; }
+.join { display: flex; flex-direction: column; gap: 12px; }
+.join-fields { display: flex; gap: 12px; flex-wrap: wrap; }
+.join-fields label { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; }
+.join-fields input { flex: 0 0 auto; font-size: 1rem; padding: 10px 12px; }
+.join .opt { font-weight: 400; color: var(--ash); }
+.join-error { color: var(--lava-1); }
+.board-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.board-table th { font-family: var(--f-mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ash); font-weight: 400; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--basalt-3); }
+.board-table td { padding: 8px; border-bottom: 1px solid var(--basalt-3); }
+.board-table th:not(:nth-child(2)), .board-table td:not(:nth-child(2)) { text-align: right; width: 1%; white-space: nowrap; }
+.board-table td:nth-child(2) { overflow-wrap: anywhere; }
+.board-table tr.me td { background: rgba(255, 194, 58, .1); font-weight: 700; }

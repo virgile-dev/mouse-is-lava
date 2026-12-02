@@ -1,0 +1,163 @@
+// Shared leaderboard, through the Scaleway function in api/ (which holds the
+// Grist key). Players opt in after their first level, with an optional
+// nickname and an optional email for the sticker draw. The email is stored
+// in Grist but never sent back to anyone.
+//
+// The player id is random and stays in this browser: the function needs it to
+// change or delete the player's rows, so it is never shown, and the public
+// list only carries a hash of it.
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+
+const API = 'https://mouseislava9a1bpaci-leaderboard.functions.fnc.fr-par.scw.cloud';
+// Who to write to about the email (GDPR notice).
+export const CONTACT = 'docs@numerique.gouv.fr';
+const KEY = 'lave3.leaderboard';
+// The function only answers the published site and localhost: elsewhere
+// (a local file, the tests) the leaderboard stays off and the game works as before.
+export const ONLINE = location.protocol === 'https:' || location.hostname === 'localhost';
+
+export type Profile = { joueur: string; nom: string; email: string };
+/** null: not asked yet; 'out': said no; otherwise the player's profile. */
+export type Membership = Profile | 'out' | null;
+type Score = { niveau: string; ms: number; etoiles: number; clics: number };
+export type Player = { id: string; nom: string; levels: number; stars: number; ms: number };
+
+export function loadMembership(): Membership {
+  try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
+}
+export function saveMembership(m: Membership) {
+  try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* storage unavailable */ }
+}
+
+const ANIMALS = ['Mulot', 'Hérisson', 'Loutre', 'Renard', 'Blaireau', 'Écureuil', 'Castor', 'Lynx', 'Hibou', 'Belette'];
+const randomName = () => `${ANIMALS[Math.floor(Math.random() * ANIMALS.length)]} ${10 + Math.floor(Math.random() * 90)}`;
+function newId() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+export const isEmail = (v: string) => /^[^\s@<>]{1,64}@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v) && v.length <= 254;
+
+async function post(body: object) {
+  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`leaderboard ${res.status}`);
+  return res.json();
+}
+
+export function sendScore(p: Profile, s: Score) {
+  return post({ action: 'score', ...p, ...s }).catch(() => null);
+}
+
+/** Joins with the scores already saved in this browser. */
+export async function join(nom: string, email: string, scores: Score[]): Promise<Profile> {
+  const p: Profile = { joueur: newId(), nom: nom.trim() || randomName(), email: email.trim() };
+  for (const s of scores) await sendScore(p, s);
+  return p;
+}
+export async function updateProfile(old: Profile, nom: string, email: string): Promise<Profile> {
+  const p: Profile = { ...old, nom: nom.trim() || old.nom, email: email.trim() };
+  await post({ action: 'profil', ...p });
+  return p;
+}
+export const leave = (p: Profile) => post({ action: 'quitter', joueur: p.joueur });
+
+async function publicId(joueur: string) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(joueur));
+  return Array.from(new Uint8Array(h), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+
+/** Players ranked for the contest: most levels finished first, then the shortest total of best times. */
+export function useBoard(enabled: boolean, me: Profile | null) {
+  const [players, setPlayers] = useState<Player[] | null>(null);
+  const [myId, setMyId] = useState('');
+  const [failed, setFailed] = useState(false);
+  const refresh = useCallback(async () => {
+    if (!enabled || !ONLINE) return;
+    try {
+      const res = await fetch(API);
+      if (!res.ok) throw new Error(String(res.status));
+      const { scores } = (await res.json()) as { scores: { id: string; nom: string; niveau: string; ms: number; etoiles: number }[] };
+      const by = new Map<string, Player>();
+      for (const s of scores) {
+        const p = by.get(s.id) || { id: s.id, nom: s.nom, levels: 0, stars: 0, ms: 0 };
+        p.levels += 1; p.stars += s.etoiles; p.ms += s.ms;
+        by.set(s.id, p);
+      }
+      setPlayers([...by.values()].sort((a, b) => b.levels - a.levels || a.ms - b.ms));
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, [enabled]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (me) void publicId(me.joueur).then(setMyId); else setMyId(''); }, [me?.joueur]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { players, myId, failed, refresh };
+}
+
+const fmtTotal = (ms: number) => {
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+export function Board({ players, myId, failed, total }: { players: Player[] | null; myId: string; failed: boolean; total: number }) {
+  if (failed) return <p className="small">Le classement ne répond pas pour l’instant. Vos scores restent enregistrés dans votre navigateur.</p>;
+  if (!players) return <p className="small">Chargement du classement…</p>;
+  if (!players.length) return <p className="small">Personne au classement pour l’instant. À vous l’honneur !</p>;
+  const top = players.slice(0, 10);
+  const mine = players.findIndex((p) => p.id === myId);
+  const rows: [Player, number][] = top.map((p, i) => [p, i]);
+  if (mine >= 10) rows.push([players[mine], mine]);
+  return (
+    <table className="board-table">
+      <thead><tr><th scope="col">#</th><th scope="col">Joueur</th><th scope="col">Niveaux</th><th scope="col">★</th><th scope="col">Temps total</th></tr></thead>
+      <tbody>
+        {rows.map(([p, i]) => (
+          <tr key={p.id} className={p.id === myId ? 'me' : ''}>
+            <td>{i + 1}</td>
+            <td>{p.nom}{p.id === myId ? ' (vous)' : ''}</td>
+            <td>{p.levels} / {total}</td>
+            <td>{p.stars}</td>
+            <td>{fmtTotal(p.ms)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The opt-in form: shown after the first level, and from the home page. */
+export function JoinForm({ initial, onSubmit, onCancel, cancelLabel, submitLabel }: {
+  initial?: Profile; onSubmit: (nom: string, email: string) => Promise<void>; onCancel: () => void; cancelLabel: string; submitLabel: string;
+}) {
+  const [nom, setNom] = useState(initial?.nom || '');
+  const [email, setEmail] = useState(initial?.email || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (email.trim() && !isEmail(email.trim())) { setError('Cette adresse e-mail ne semble pas valide.'); return; }
+    setBusy(true); setError('');
+    try { await onSubmit(nom, email); } catch { setError('Le classement ne répond pas. Réessayez dans un moment.'); }
+    setBusy(false);
+  };
+  return (
+    <form className="join" onSubmit={submit} noValidate>
+      <div className="join-fields">
+        <label><span>Pseudo <span className="opt">(facultatif)</span></span>
+          <input type="text" value={nom} maxLength={24} placeholder="Ex. : Ninja du Ctrl" onChange={(e) => setNom(e.target.value)} autoComplete="nickname" />
+        </label>
+        <label><span>E-mail <span className="opt">(facultatif, pour recevoir les lots)</span></span>
+          <input type="email" value={email} maxLength={254} placeholder="prenom.nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby="join-notice" />
+        </label>
+      </div>
+      <p className="small" id="join-notice">
+        Sans pseudo, on vous en donne un au hasard. Votre e-mail n’est jamais affiché : il sert uniquement à contacter les gagnants, et il est supprimé après l’envoi des lots. Vous pouvez quitter le classement à tout moment depuis l’accueil. Une question : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+      </p>
+      {error && <p className="small join-error" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn" type="submit" disabled={busy}>{busy ? 'Envoi…' : submitLabel}</button>
+        <button className="btn ghost" type="button" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
+      </div>
+    </form>
+  );
+}
