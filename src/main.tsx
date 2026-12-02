@@ -293,30 +293,42 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
   return c;
 }
 
-function ShareBox({ text, badge }: { text: string; badge: HTMLCanvasElement | null }) {
+// The message to share, with its copy button.
+function ShareText({ text }: { text: string }) {
   const [status, setStatus] = useState('');
   const ta = useRef<HTMLTextAreaElement>(null);
   const copyText = () => {
     const fallback = () => { ta.current?.focus(); ta.current?.select(); setStatus(`Le texte est sélectionné : copiez-le avec ${LABEL.Mod}+C.`); };
     try { navigator.clipboard.writeText(text).then(() => setStatus('Message copié. Collez-le dans Tchap, LinkedIn ou un courriel.'), fallback); } catch { fallback(); }
   };
+  return (
+    <div className="share">
+      <label htmlFor="share-text">Le message à partager, avec votre lien de défi</label>
+      <textarea id="share-text" ref={ta} readOnly value={text} />
+      <div className="row">
+        <button className="btn ghost" type="button" onClick={copyText}>Copier le message</button>
+      </div>
+      <p className="status" role="status">{status}</p>
+    </div>
+  );
+}
+
+// The button that copies the badge image, shown next to the badge.
+function CopyBadge({ badge }: { badge: HTMLCanvasElement | null }) {
+  const [status, setStatus] = useState('');
+  if (!badge) return null;
   const copyImg = () => {
     const fail = () => setStatus('Copie d’image bloquée ici. Clic droit sur le badge › Copier l’image (là, la souris est autorisée 😉).');
-    if (!badge || !(window as any).ClipboardItem) { fail(); return; }
+    if (!(window as any).ClipboardItem) { fail(); return; }
     try {
       const blob = new Promise<Blob>((res) => badge.toBlob((b) => res(b!), 'image/png'));
       navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => setStatus('Badge copié dans le presse-papiers.'), fail);
     } catch { fail(); }
   };
   return (
-    <div className="share">
-      <div className="row">
-        <button className="btn ghost" type="button" onClick={copyText}>Copier le message</button>
-        {badge && <button className="btn ghost" type="button" onClick={copyImg}>Copier le badge</button>}
-      </div>
+    <div className="copy-badge">
+      <button className="btn ghost" type="button" onClick={copyImg}>Copier le badge</button>
       <p className="status" role="status">{status}</p>
-      <label htmlFor="share-text">Le message à partager, avec votre lien de défi</label>
-      <textarea id="share-text" ref={ta} readOnly value={text} />
     </div>
   );
 }
@@ -720,6 +732,7 @@ function App() {
                     : <>Temps de référence : {fmtShort(parMs)}. {last.best ? 'Nouveau record personnel.' : `Votre record : ${randomBest ? fmt(randomBest.ms) : ''}.`}</>}
                 </p>
                 {defi && ((run.kind === 'level' && defi.level === run.level)) && <p className="small">{vsDefi(last.ms)}</p>}
+                <CopyBadge badge={badge?.canvas || null} />
               </div>
             </div>
             <div className="row">
@@ -729,7 +742,8 @@ function App() {
               <button className="btn ghost" type="button" onClick={() => start(run)}>Rejouer <kbd>R</kbd></button>
               {run.kind === 'level' && <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>}
             </div>
-            <div>
+            <ShareText text={resultShare()} />
+            <div className="card-section">
               <p className="eyebrow">Les raccourcis de la partie</p>
               <ul className="recap">
                 {missions.map((m, i) => (
@@ -737,7 +751,6 @@ function App() {
                 ))}
               </ul>
             </div>
-            <ShareBox badge={badge?.canvas || null} text={resultShare()} />
           </div>
         </div>
       )}
@@ -755,13 +768,13 @@ function App() {
                   <span className="big-time">{totalStars} / {TOTAL_STARS} ★</span>
                   <p className="small">{tier.line}</p>
                   {defi && defi.level === 'tout' && <p className="small">{totalStars > defi.secs ? `Vous battez ${defi.name}. 🏆` : totalStars === defi.secs ? `Égalité avec ${defi.name}.` : `${defi.name} garde son titre. Allez chercher des étoiles !`}</p>}
+                  <CopyBadge badge={badge?.canvas || null} />
                 </div>
               </div>
-              <ul className="recap">
+              <ShareText text={`J’ai fini les ${LEVELS.length} niveaux du défi « La souris, c’est de la lave » avec ${totalStars}/${TOTAL_STARS} ⭐. Badge : ${tier.emoji} ${tier.name}.\nÀ vous : ${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />
+              <ul className="recap card-section">
                 {LEVELS.map((lv, i) => <li key={lv.id}><span>Niveau {i + 1} · {lv.title}</span><span>{starStr(resultOf(results, i)?.stars || 0)} {resultOf(results, i) ? fmt(resultOf(results, i).ms) : ''}</span></li>)}
               </ul>
-              <ShareBox badge={badge?.canvas || null}
-                text={`J’ai fini les ${LEVELS.length} niveaux du défi « La souris, c’est de la lave » avec ${totalStars}/${TOTAL_STARS} ⭐. Badge : ${tier.emoji} ${tier.name}.\nÀ vous : ${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />
               <div className="row">
                 <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>
               </div>

@@ -161,6 +161,10 @@ input[type="text"]:focus { outline: none; border-color: var(--lava-1); box-shado
 .speed { font-family: var(--f-display); font-weight: 700; font-size: 1.1rem; }
 .tier { font-family: var(--f-display); font-weight: 800; font-size: 1.6rem; }
 .share { display: flex; flex-direction: column; gap: 8px; }
+/* Lines between the sections of the result and final cards. */
+.card > .share, .card > .card-section { border-top: 1px solid var(--basalt-3); padding-top: 18px; }
+.share label { font-family: var(--f-display); font-weight: 800; font-size: 1.3rem; }
+.copy-badge { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
 textarea { width: 100%; font: inherit; font-size: .9rem; background: var(--basalt); color: var(--fg); border: 1px solid var(--basalt-3); border-radius: 10px; padding: 10px; resize: vertical; min-height: 6em; }
 .status { min-height: 1.3em; font-size: .88rem; color: var(--ok); margin: 0; }
 .recap { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
