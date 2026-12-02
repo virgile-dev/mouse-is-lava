@@ -57,6 +57,15 @@ function fmt(ms: number) {
 const fmtShort = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const starStr = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const starEmoji = (n: number) => '⭐'.repeat(n) || '—';
+// Speed against the reference time: a leopard at or under it without any mouse
+// click, a rabbit up to one and a half times it, a turtle beyond.
+const SPEEDS = [
+  { max: 1, emoji: '🐆', name: 'Léopard', line: 'Rapide comme un léopard' },
+  { max: 1.5, emoji: '🐇', name: 'Lapin', line: 'Vif comme un lapin' },
+  { max: Infinity, emoji: '🐢', name: 'Tortue', line: 'Tranquille comme une tortue' },
+];
+const speedOf = (ms: number, parMs: number, clicks: number) => SPEEDS.find((s) => ms <= parMs * s.max && !(s.max === 1 && clicks > 0))!;
+const stampOf = (s: (typeof SPEEDS)[number]) => `${s.emoji} ${s.name.toUpperCase()}`;
 function starsFor(ms: number, clicks: number, par: number) {
   return 1 + (clicks === 0 ? 1 : 0) + (ms <= par * 1000 ? 1 : 0);
 }
@@ -275,8 +284,8 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
   x.fillText(d.line, tx, 365);
   if (d.stamp) {
     x.save(); x.translate(W - 170, 100); x.rotate(-0.18);
-    x.strokeStyle = '#35c77b'; x.lineWidth = 5; x.beginPath(); x.rect(-130, -40, 260, 80); x.stroke();
-    x.fillStyle = '#35c77b'; x.font = '800 30px "Bricolage Grotesque", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.strokeStyle = '#ffc23a'; x.lineWidth = 5; x.beginPath(); x.rect(-130, -40, 260, 80); x.stroke();
+    x.fillStyle = '#ffc23a'; x.font = '800 30px "Bricolage Grotesque", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(d.stamp, 0, 2); x.restore();
   }
   x.fillStyle = '#2a1206'; x.font = '700 24px "Atkinson Hyperlegible", sans-serif'; x.textAlign = 'left';
@@ -386,6 +395,8 @@ function App() {
   const L = run.kind === 'level' ? LEVELS[run.level] : null;
   const missions: Mission[] = run.kind === 'level' ? LEVELS[run.level].missions : picked.map((p) => p.mission);
   const M = missions[mi];
+  // Reference time of the run: a level's own, or each drawn mission's share of its level's.
+  const parMs = run.kind === 'level' ? LEVELS[run.level].par * 1000 : picked.reduce((t, p) => t + (LEVELS[p.level].par * 1000) / LEVELS[p.level].missions.length, 0);
   currentMission.current = screen === 'play' ? M : undefined;
   const runTitle = run.kind === 'level' ? `Niveau ${run.level + 1} · ${LEVELS[run.level].title}` : 'Défi aléatoire';
   const allDone = LEVELS.every((_, i) => resultOf(results, i));
@@ -500,14 +511,14 @@ function App() {
       void drawBadge({
         kicker: `Niveau ${run.level + 1} · Défi clavier Docs`, title: LEVELS[run.level].title, name: name.trim(),
         line: `${starStr(last.stars)}  ${fmt(last.ms)}`, emoji: LEVELS[run.level].emoji,
-        stamp: last.clicks === 0 ? 'MAINS PROPRES' : undefined,
+        stamp: stampOf(speedOf(last.ms, LEVELS[run.level].par * 1000, last.clicks)),
       }).then(done);
     }
     if (screen === 'result' && last && run.kind === 'random') {
       void drawBadge({
         kicker: 'Défi aléatoire · Docs', title: last.log.map(square).join(''), name: name.trim(),
         line: fmt(last.ms), emoji: '🎲',
-        stamp: last.clicks === 0 ? 'MAINS PROPRES' : undefined,
+        stamp: stampOf(speedOf(last.ms, parMs, last.clicks)),
       }).then(done);
     }
     if (screen === 'final') {
@@ -515,7 +526,7 @@ function App() {
       void drawBadge({
         kicker: `Défi clavier Docs · ${LEVELS.length} niveaux`, title: tier.name, name: name.trim(),
         line: `${totalStars}/${TOTAL_STARS} ★`, emoji: tier.emoji,
-        stamp: LEVELS.every((_, i) => resultOf(results, i)?.clicks === 0) ? 'MAINS PROPRES' : undefined,
+        stamp: stampOf(speedOf(LEVELS.reduce((t, _, i) => t + (resultOf(results, i)?.ms || 0), 0), LEVELS.reduce((t, lv) => t + lv.par * 1000, 0), LEVELS.reduce((t, _, i) => t + (resultOf(results, i)?.clicks || 0), 0))),
       }).then(done);
     }
     return () => { cancelled = true; };
@@ -701,11 +712,12 @@ function App() {
                   ? <span className="big-stars" aria-label={`${last.stars} étoiles sur 3`}>{starStr(last.stars)}</span>
                   : <span className="big-grid" aria-label="Résultat par mission">{last.log.map(square).join('')}</span>}
                 <span className="big-time">{fmt(last.ms)}</span>
+                <span className="speed">{speedOf(last.ms, parMs, last.clicks).emoji} {speedOf(last.ms, parMs, last.clicks).line}</span>
                 <p className="small">
                   {last.clicks ? `${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris (+${last.clicks * 5} s).` : 'Aucun clic de souris.'}{' '}
                   {run.kind === 'level'
-                    ? <>Temps de référence : {fmtShort(LEVELS[run.level].par * 1000)}.{last.best ? ' Nouveau record personnel.' : ''}</>
-                    : last.best ? <>Nouveau record personnel.</> : <>Votre record : {randomBest ? fmt(randomBest.ms) : ''}.</>}
+                    ? <>Temps de référence : {fmtShort(parMs)}.{last.best ? ' Nouveau record personnel.' : ''}</>
+                    : <>Temps de référence : {fmtShort(parMs)}. {last.best ? 'Nouveau record personnel.' : `Votre record : ${randomBest ? fmt(randomBest.ms) : ''}.`}</>}
                 </p>
                 {defi && ((run.kind === 'level' && defi.level === run.level)) && <p className="small">{vsDefi(last.ms)}</p>}
               </div>

@@ -158,6 +158,7 @@ input[type="text"]:focus { outline: none; border-color: var(--lava-1); box-shado
 .result { display: flex; flex-direction: column; gap: 8px; }
 .big-stars { color: var(--lava-1); font-size: 2.4rem; letter-spacing: .1em; line-height: 1; }
 .big-time { font-family: var(--f-mono); font-weight: 700; font-size: clamp(2.2rem, 6vw, 3.2rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.speed { font-family: var(--f-display); font-weight: 700; font-size: 1.1rem; }
 .tier { font-family: var(--f-display); font-weight: 800; font-size: 1.6rem; }
 .share { display: flex; flex-direction: column; gap: 8px; }
 textarea { width: 100%; font: inherit; font-size: .9rem; background: var(--basalt); color: var(--fg); border: 1px solid var(--basalt-3); border-radius: 10px; padding: 10px; resize: vertical; min-height: 6em; }
