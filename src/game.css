@@ -48,7 +48,7 @@ kbd {
   gap: 16px; flex-wrap: wrap; padding-block: 12px; max-width: 1100px; margin: 0 auto; background: var(--basalt); border-bottom: 1px solid var(--basalt-3);
 }
 .brand { font-family: var(--f-display); font-weight: 800; font-size: 1.05rem; display: flex; align-items: center; gap: 10px; }
-.blob { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--lava-1), var(--lava-2) 55%, var(--lava-3)); box-shadow: 0 0 14px var(--lava-2); }
+.brand-icon { font-size: 2em; line-height: 1; }
 .dots { display: flex; gap: 6px; }
 .dots i { width: 22px; height: 6px; border-radius: 3px; background: var(--basalt-3); }
 .dots i.done { background: var(--ok); }

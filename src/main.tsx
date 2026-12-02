@@ -577,7 +577,7 @@ function App() {
       {toast && <div className="toast" role="status" key={toast.id}>{toast.msg}</div>}
 
       <header className="hud">
-        <div className="brand"><span className="blob" aria-hidden="true" />Défi clavier · Docs</div>
+        <div className="brand"><span className="brand-icon" aria-hidden="true">⌨️</span>Défi clavier · Docs</div>
         {(screen === 'play' || screen === 'result') && (
           <>
             <div className="dots" aria-hidden="true">
