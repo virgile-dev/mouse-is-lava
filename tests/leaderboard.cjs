@@ -37,16 +37,35 @@ const check = (label, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     'Filez tout en bas du document.': () => press('Control+End'),
   };
 
-  await p.goto('http://localhost:8000/'); await w(1500);
-  check('home shows the ranking section', await p.isVisible('#lb-title'));
-  await K.press('1'); await w(2900);
-  for (let g = 0; g < 10 && !(await p.isVisible('.overlay .card')); g++) { const f = S[(await text()).trim()]; if (!f) break; await f(); await w(); }
-  await w(900);
-  check('level 1 finished', await p.isVisible('.overlay .card'));
-  check('prompt shown after level 1', await p.isVisible('text=Rejoindre le classement ?'));
-  check('next-level button still has focus', await p.evaluate(() => document.activeElement?.textContent?.startsWith('Niveau 2')));
+  const playLevel1 = async () => {
+    await K.press('1'); await w(2900);
+    for (let g = 0; g < 10 && !(await p.isVisible('.overlay .card')); g++) { const f = S[(await text()).trim()]; if (!f) break; await f(); await w(); }
+    await w(1500); // the result, then the modal a moment later
+  };
+  const modalOpen = () => p.evaluate(() => !!document.querySelector('dialog.join-modal[open]'));
 
+  // "Non merci" by Escape: the modal closes, the result stays, and it is not asked again.
+  await p.goto('http://localhost:8000/'); await w(1500);
+  await playLevel1();
+  check('modal opens after level 1', await modalOpen());
+  await K.press('Escape'); await w(400);
+  check('Escape closes the modal and stays on the result', !(await modalOpen()) && await p.isVisible('.overlay .card'));
+  check('Escape counts as "Non merci"', (await p.evaluate(() => localStorage.getItem('lave3.leaderboard'))) === '"out"');
+  await K.press('Escape'); await w(600);
+  await playLevel1();
+  check('not asked again', !(await modalOpen()));
+
+  // Joining from the modal.
+  await p.evaluate(() => localStorage.clear()); await p.goto('http://localhost:8000/'); await w(1500);
+  check('home shows the ranking section', await p.isVisible('#lb-title'));
+  await playLevel1();
+  check('level 1 finished', await p.isVisible('.overlay .card'));
+  check('modal open', await modalOpen());
+  check('focus in the nickname field', await p.evaluate(() => document.activeElement?.matches('.join-modal input[type="text"]')));
+  await K.press('r'); await w(300);
+  check('R types in the field, no replay', await p.inputValue('.join-modal input[type="text"]') === 'r' && await modalOpen());
   await shot('1-prompt');
+
   const nick = 'Test auto ' + Date.now().toString().slice(-5);
   await p.fill('.join input[type="email"]', 'pas-un-mail');
   await p.click('.join button[type="submit"]'); await w(300);
@@ -58,9 +77,10 @@ const check = (label, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.waitForSelector('.board-table tr.me', { timeout: 20000 }).catch(() => {});
   const row = await p.textContent('.board-table tr.me').catch(() => '');
   check('I appear in the ranking', row.includes(nick), row);
+  check('no email in the page', !(await p.content()).includes('test.auto@example.org'));
   await shot('2-joined');
-  const html = await p.content();
-  check('no email in the page', !html.includes('test.auto@example.org') || await p.isVisible('.join'), '');
+  await p.click('.join-continue'); await w(400);
+  check('Continuer closes the modal, next level has focus', !(await modalOpen()) && await p.evaluate(() => document.activeElement?.textContent?.startsWith('Niveau 2')));
 
   // Grist side, through the function: my row is there, with no email in the answer.
   const list = await p.evaluate(async () => (await fetch('https://mouseislava9a1bpaci-leaderboard.functions.fnc.fr-par.scw.cloud')).text());

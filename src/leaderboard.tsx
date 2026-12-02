@@ -6,7 +6,7 @@
 // The player id is random and stays in this browser: the function needs it to
 // change or delete the player's rows, so it is never shown, and the public
 // list only carries a hash of it.
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 const API = 'https://mouseislava9a1bpaci-leaderboard.functions.fnc.fr-par.scw.cloud';
 // Who to write to about the email (GDPR notice).
@@ -161,5 +161,74 @@ export function JoinForm({ initial, onSubmit, onCancel, cancelLabel, submitLabel
         <button className="btn ghost" type="button" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
       </div>
     </form>
+  );
+}
+
+/**
+ * The question asked once, after the first finished level, in its own modal
+ * (a native dialog: it traps focus, and Escape answers "Non merci").
+ * After joining, it shows the ranking until the player continues.
+ */
+export function JoinModal({ joined, name, total, board, onJoin, onDecline, onClose }: {
+  joined: boolean; name: string; total: number; board: ReactNode;
+  onJoin: (nom: string, email: string) => Promise<void>; onDecline: () => void; onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    // The dialog is removed from the page rather than closed, so the browser
+    // cannot give focus back by itself: do it here.
+    const before = document.activeElement as HTMLElement | null;
+    if (d && !d.open) d.showModal();
+    return () => { d?.close(); before?.focus?.(); };
+  }, []);
+  // Focus the nickname field, then the "Continuer" button once joined.
+  useEffect(() => { ref.current?.querySelector<HTMLElement>(joined ? '.join-continue' : 'input')?.focus(); }, [joined]);
+  return (
+    <dialog ref={ref} className="join-modal" aria-labelledby="join-title" onCancel={(e) => { e.preventDefault(); if (joined) onClose(); else onDecline(); }}>
+      {joined ? (
+        <>
+          <h2 id="join-title" className="join-title">🏆 Vous êtes au classement, {name}</h2>
+          {board}
+          <p className="small">Chaque nouveau record est envoyé au classement. Pseudo, e-mail ou départ : tout se règle depuis l’accueil.</p>
+          <div className="row"><button className="btn join-continue" type="button" onClick={onClose}>Continuer</button></div>
+        </>
+      ) : (
+        <>
+          <p className="eyebrow">Classement</p>
+          <h2 id="join-title" className="join-title">🏆 Rejoindre le classement ?</h2>
+          <p>Comparez vos temps avec les autres joueurs, anonymement ou avec votre e-mail. Les plus rapides sur les {total} niveaux recevront des stickers et une surprise 🎁</p>
+          <JoinForm submitLabel="Rejoindre le classement" cancelLabel="Non merci" onSubmit={onJoin} onCancel={onDecline} />
+        </>
+      )}
+    </dialog>
+  );
+}
+
+/**
+ * The leaderboard opened from the header link: the ranking and the player's
+ * actions. A native dialog, like the others: Escape or a click on the
+ * backdrop closes it.
+ */
+export function LeaderboardModal({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    // Removed from the page rather than closed: give focus back by hand.
+    const before = document.activeElement as HTMLElement | null;
+    if (d && !d.open) d.showModal();
+    d?.querySelector<HTMLElement>('.leaderboard-close')?.focus();
+    return () => { d?.close(); before?.focus?.(); };
+  }, []);
+  return (
+    <dialog
+      ref={ref} className="join-modal leaderboard-modal" aria-labelledby="lb-modal-title"
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <h2 id="lb-modal-title" className="join-title">🏆 Classement</h2>
+      {children}
+      <div className="row"><button className="btn leaderboard-close" type="button" onClick={onClose}>Fermer <kbd>Échap</kbd></button></div>
+    </dialog>
   );
 }

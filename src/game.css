@@ -56,6 +56,12 @@ kbd {
 .brand:hover { color: var(--lava-1); }
 .quit { font: inherit; font-size: 1.1rem; line-height: 1; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--basalt-3); background: none; color: var(--ash); cursor: pointer; display: grid; place-items: center; }
 .quit:hover, .quit:focus-visible { color: var(--lava-1); border-color: var(--lava-1); }
+.hud-start, .hud-end { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; }
+.hud-links { display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+.hud-start .brand { margin-right: 6px; }
+.about-link { color: var(--ash); text-decoration: none; font-size: .92rem; border-radius: 6px; }
+.about-link:hover, .about-link:focus-visible { color: var(--lava-1); text-decoration: underline; }
+.about-modal a { color: var(--lava-1); }
 .dots { display: flex; gap: 6px; }
 .dots i { width: 22px; height: 6px; border-radius: 3px; background: var(--basalt-3); }
 .dots i.done { background: var(--ok); }
@@ -215,8 +221,6 @@ textarea { width: 100%; font: inherit; font-size: .9rem; background: var(--basal
 }
 
 /* Shared leaderboard: the opt-in after the first level, and the ranking on the home page. */
-.join-card { display: flex; flex-direction: column; gap: 12px; }
-.join-card p { margin: 0; }
 .join-title { font-family: var(--f-display); font-weight: 800; font-size: 1.3rem; margin: 0; }
 .join { display: flex; flex-direction: column; gap: 12px; }
 .join-fields { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -230,3 +234,13 @@ textarea { width: 100%; font: inherit; font-size: .9rem; background: var(--basal
 .board-table th:not(:nth-child(2)), .board-table td:not(:nth-child(2)) { text-align: right; width: 1%; white-space: nowrap; }
 .board-table td:nth-child(2) { overflow-wrap: anywhere; }
 .board-table tr.me td { background: rgba(255, 194, 58, .1); font-weight: 700; }
+.join-modal {
+  width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  background: var(--basalt-2); color: var(--fg); border: 1px solid var(--lava-2); border-radius: 18px;
+  padding: clamp(20px, 4vw, 32px); box-shadow: 0 24px 80px rgba(0, 0, 0, .6);
+}
+.join-modal[open] { display: flex; flex-direction: column; gap: 14px; animation: join-in .25s ease-out; }
+.join-modal::backdrop { background: rgba(10, 8, 14, .8); }
+.join-modal > p { margin: 0; }
+@keyframes join-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .join-modal[open] { animation: none; } }
