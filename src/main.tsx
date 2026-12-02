@@ -577,7 +577,7 @@ function App() {
       {toast && <div className="toast" role="status" key={toast.id}>{toast.msg}</div>}
 
       <header className="hud">
-        <div className="brand"><span className="blob" aria-hidden="true" />La souris, c’est de la lave</div>
+        <div className="brand"><span className="blob" aria-hidden="true" />Défi clavier · Docs</div>
         {(screen === 'play' || screen === 'result') && (
           <>
             <div className="dots" aria-hidden="true">
@@ -595,7 +595,6 @@ function App() {
       {screen === 'home' && (
         <main className="home">
           <section className="hero">
-            <span className="eyebrow">Défi clavier · Docs</span>
             <h1 className="title-xl">La souris,<br />c’est de la <em>lave.</em></h1>
             <p className="lead">Deux parcours dans le vrai éditeur de Docs : les raccourcis qui marchent partout, et ceux propres à Docs. Plus un défi chaque jour. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
             {defiText && <div className="defi">{defiText}</div>}
