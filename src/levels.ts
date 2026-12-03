@@ -286,19 +286,4 @@ export const LEVELS: Level[] = [
         check: (ed) => allBlocks(ed).some((b) => b.type === 'codeBlock') },
     ],
   },
-  {
-    id: 'd4', track: 'docs', title: 'Commenter', skills: 'Créer un commentaire, répondre, publier', emoji: '💬', par: 45,
-    missions: [
-      { text: 'Commentez « 12 000 € » : sélectionnez-le, cliquez sur 💬 (clic offert), écrivez, publiez.',
-        hint: os([o([['Shift', 'Mod', '→']], 'jusqu’à €'), o([['clic 💬'], ['Mod', 'Enter']])], [o([['Shift', 'Alt', '→']], 'jusqu’à €'), o([['clic 💬'], ['Mod', 'Enter']])]),
-        comments: {}, noRandom: true,
-        doc: [P('Le budget prévu est de ', ['12 000 €'], ' pour 2027.')], setup: cursorBefore('12 000 €'),
-        check: (_ed, c) => [...c.store.getThreads().values()].some((t: any) => !t.deletedAt && t.comments[0]?.userId === 'me') },
-      { text: 'Ouvrez le fil de Camille (clic offert), puis répondez et publiez sans la souris.',
-        hint: same([o([['clic'], ['Tab']], 'plusieurs fois, jusqu’à la zone de réponse'), o([['Mod', 'Enter']], 'pour publier')]),
-        comments: { seed: { anchor: 'jeudi à 10 h', text: 'On confirme bien jeudi à 10 h ?' } }, noRandom: true,
-        doc: [P('Le comité se réunit jeudi à 10 h en salle 4.')], setup: cursorAtEndOf('Le comité'),
-        check: (_ed, c) => [...c.store.getThreads().values()].some((t: any) => t.comments.length >= 2) },
-    ],
-  },
 ];

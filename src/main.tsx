@@ -235,11 +235,21 @@ function Lava({ level }: { level: number }) {
 }
 
 // ---------- Mission editor (real BlockNote) ----------
+// The French dictionary advertises Mod+Shift+X for strikethrough, but the
+// actual Tiptap shortcut is Mod+Shift+S.
+const DICTIONARY = {
+  ...frDictionary,
+  formatting_toolbar: {
+    ...frDictionary.formatting_toolbar,
+    strike: { ...frDictionary.formatting_toolbar.strike, secondary_tooltip: 'Mod+Shift+S' },
+  },
+};
+
 function MissionEditor({ mission, me, onDone, onSabotage }: { mission: Mission; me: string; onDone: () => void; onSabotage: () => void }) {
   const store = useMemo(() => (mission.comments ? new LocalThreadStore() : null), [mission]);
   const editor = useCreateBlockNote({
     schema,
-    dictionary: frDictionary,
+    dictionary: DICTIONARY,
     tables: TABLES,
     initialContent: mission.doc,
     domAttributes: { blockContent: { dir: 'auto' } },
@@ -660,7 +670,7 @@ function App() {
     return () => removeEventListener('keydown', onEsc, true);
   }, [screen]);
 
-  // Keyboard: Escape quits a run or goes home, R replays, digits 1 to 8 pick a level, A the random challenge.
+  // Keyboard: Escape quits a run or goes home, R replays, digits 1 to 7 pick a level, A the random challenge.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return; // the leaderboard modal handles its own keys
@@ -761,7 +771,7 @@ function App() {
         <main className="home">
           <section className="hero">
             <h1 className="title-xl">La souris <span className="title-emoji" aria-hidden="true">🖱️</span>,<br />c’est de la <em>lave</em> <span className="title-emoji" aria-hidden="true">🌋</span><em>.</em></h1>
-            <p className="lead">Deux parcours dans le vrai éditeur de Docs : les raccourcis qui marchent partout, et ceux propres à Docs. Plus un défi aléatoire, renouvelé à chaque partie. La souris marche, mais chaque clic vous coûte 5 secondes. Le clavier, lui, est gratuit.</p>
+            <p className="lead">Apprenez les raccourcis clavier de Docs en terminant chaque niveau sans l’aide de la souris. Chaque clic vous coûte 5 secondes ! Ninjas du clavier ? Inscrivez-vous au classement des plus rapides ! 🏆</p>
             {defiText && <div className="defi">{defiText}</div>}
             <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start({ kind: 'level', level: startLevel }); }} noValidate>
               <div className="row">

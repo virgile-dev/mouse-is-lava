@@ -68,7 +68,7 @@ let failed = false;
   };
   await K.press('Enter'); await w(2900); // start level 0 from the form? focus not in input → use digit
   if (!(await p.isVisible('.mission-text'))) { await K.press('1'); await w(2900); }
-  for (let lv = 1; lv <= 8; lv++) { await playRun('L' + lv); if (lv < 8) { await K.press('Enter'); await w(2900); } }
+  for (let lv = 1; lv <= 7; lv++) { await playRun('L' + lv); if (lv < 7) { await K.press('Enter'); await w(2900); } }
   console.log('final button:', await p.isVisible('text=Voir mon badge final'));
   await K.press('Enter'); await w(1200);
   console.log('final tier:', await p.textContent('.tier').catch(() => 'none'), await p.textContent('.big-time').catch(() => ''));

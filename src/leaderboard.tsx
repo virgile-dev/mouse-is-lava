@@ -164,7 +164,7 @@ export function JoinForm({ initial, onSubmit, onCancel, cancelLabel, submitLabel
         <label><span>Pseudo <span className="opt">(facultatif)</span></span>
           <input type="text" value={nom} maxLength={24} placeholder="Ex. : Ninja du Ctrl" onChange={(e) => setNom(e.target.value)} autoComplete="nickname" />
         </label>
-        <label><span>E-mail professionnel <span className="opt">(facultatif, pour les lots)</span></span>
+        <label><span>E-mail professionnel <span className="opt">(facultatif)</span></span>
           <input type="email" value={email} maxLength={254} placeholder="prenom.nom@exemple.gouv.fr" onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby={noticeId} />
         </label>
       </div>
