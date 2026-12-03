@@ -1,6 +1,7 @@
 import '@blocknote/mantine/style.css';
 import './fonts.css';
 import './game.css';
+import docsLogo from './logo-docs-white.svg';
 
 import { BlockNoteSchema } from '@blocknote/core';
 import { fr as frDictionary } from '@blocknote/core/locales';
@@ -328,7 +329,7 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
   const x = c.getContext('2d')!;
   try {
     await Promise.all([
-      document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('700 40px "Atkinson Hyperlegible"'),
+      document.fonts.load('800 80px "Inter"'), document.fonts.load('700 40px "Inter"'),
       document.fonts.load('700 34px "JetBrains Mono"'),
     ]);
   } catch { /* fallback fonts */ }
@@ -352,19 +353,19 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
   x.fillStyle = '#aea7ba'; x.font = '700 24px "JetBrains Mono", monospace';
   x.fillText(d.kicker.toUpperCase(), tx, 150);
   let size = 80; x.fillStyle = '#f4f1f8';
-  do { x.font = `800 ${size}px "Bricolage Grotesque", sans-serif`; size -= 4; } while (x.measureText(d.title).width > W - tx - 60 && size > 36);
+  do { x.font = `800 ${size}px "Inter", sans-serif`; size -= 4; } while (x.measureText(d.title).width > W - tx - 60 && size > 36);
   x.fillText(d.title, tx, 240);
-  x.fillStyle = '#ffc23a'; x.font = '700 42px "Atkinson Hyperlegible", sans-serif';
+  x.fillStyle = '#ffc23a'; x.font = '700 42px "Inter", sans-serif';
   x.fillText(d.name.slice(0, 24), tx, 305);
   x.fillStyle = '#f4f1f8'; x.font = '700 34px "JetBrains Mono", monospace';
   x.fillText(d.line, tx, 365);
   if (d.stamp) {
     x.save(); x.translate(W - 170, 100); x.rotate(-0.18);
     x.strokeStyle = '#ffc23a'; x.lineWidth = 5; x.beginPath(); x.rect(-130, -40, 260, 80); x.stroke();
-    x.fillStyle = '#ffc23a'; x.font = '800 30px "Bricolage Grotesque", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#ffc23a'; x.font = '800 30px "Inter", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(d.stamp, 0, 2); x.restore();
   }
-  x.fillStyle = '#2a1206'; x.font = '700 24px "Atkinson Hyperlegible", sans-serif'; x.textAlign = 'left';
+  x.fillStyle = '#2a1206'; x.font = '700 24px "Inter", sans-serif'; x.textAlign = 'left';
   x.fillText(`La souris, c’est de la lave · ${new Date().toLocaleDateString('fr-FR')}`, 48, H - 34);
   return c;
 }
@@ -742,13 +743,7 @@ function App() {
 
       <header className="hud">
         <div className="hud-start">
-          <a className="brand" href="#" title="Retour à l’accueil" onClick={(e) => { e.preventDefault(); quit(); }}><span className="brand-icon" aria-hidden="true">⌨️</span>Défi clavier · Docs</a>
-          {screen !== 'play' && screen !== 'countdown' && (
-            <nav className="hud-links" aria-label="Menu">
-              {ONLINE && <a className="about-link" href="#classement" onClick={(e) => { e.preventDefault(); openBoard(); }}><span aria-hidden="true">🏆 </span>Classement</a>}
-              <a className="about-link" href="#a-propos" onClick={(e) => { e.preventDefault(); setAbout(true); }}>À propos</a>
-            </nav>
-          )}
+          <a className="brand" href="#" title="Retour à l’accueil" onClick={(e) => { e.preventDefault(); quit(); }}><img className="brand-logo" src={docsLogo} alt="Docs" />Défi clavier<span className="brand-icon" aria-hidden="true">⌨️</span></a>
         </div>
         {(screen === 'play' || screen === 'result') && (
           <>
@@ -762,13 +757,19 @@ function App() {
           </>
         )}
         <div className="hud-end">
+          {screen !== 'play' && screen !== 'countdown' && (
+            <nav className="hud-links" aria-label="Menu">
+              {ONLINE && <a className="about-link" href="#classement" onClick={(e) => { e.preventDefault(); openBoard(); }}><span aria-hidden="true">🏆 </span>Classement</a>}
+              <a className="about-link" href="#a-propos" onClick={(e) => { e.preventDefault(); setAbout(true); }}>À propos</a>
+            </nav>
+          )}
           {screen !== 'home' && <button type="button" className="quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>}
-          {screen === 'home' && <span className="stars-total">{totalStars} / {TOTAL_STARS} <span aria-hidden="true">★</span><span className="sr-only">étoiles</span></span>}
         </div>
       </header>
 
       {screen === 'home' && (
         <main className="home">
+          <div className="home-top">
           <section className="hero">
             <h1 className="title-xl">La souris <span className="title-emoji" aria-hidden="true">🖱️</span>,<br />c’est de la <em>lave</em> <span className="title-emoji" aria-hidden="true">🌋</span><em>.</em></h1>
             <p className="lead">Apprenez les raccourcis clavier de Docs en terminant chaque niveau sans l’aide de la souris. Chaque clic vous coûte 5 secondes ! Ninjas du clavier ? Inscrivez-vous au classement des plus rapides ! 🏆</p>
@@ -780,6 +781,11 @@ function App() {
             </form>
             <p className="small coarse-note">Ce défi se joue avec un clavier physique : branchez-en un ou revenez sur ordinateur.</p>
           </section>
+          <p className="hero-stars">
+            <span className="hero-stars-n">{totalStars}<span className="hero-stars-of"> / {TOTAL_STARS}</span><span className="hero-stars-icon" aria-hidden="true">★</span></span>
+            <span className="hero-stars-label">étoiles gagnées</span>
+          </p>
+          </div>
 
           <button type="button" className="daily" onClick={() => start({ kind: 'random' })}>
             <span className="daily-main">
