@@ -27,7 +27,8 @@ export function AboutModal({ onClose }: { onClose: () => void }) {
       <p>Écrire est le travail, pas une interruption du travail. Pourtant, chaque changement de mise en forme coupe la phrase en cours : on lâche le clavier, on prend la souris, on ouvre un menu, on choisit. Le <a href="https://docs.la-suite.eu/manifesto.html" {...ext}>manifeste de Docs</a> estime que la mise en forme prend presque une journée de travail par semaine, au lieu de l’écriture.</p>
       <p>Docs fait le pari inverse : moins de dix options de mise en forme, des raccourcis clavier, la syntaxe Markdown et le menu <kbd>/</kbd>. Tout ce dont on a besoin se fait sans quitter le clavier, à condition de connaître les gestes.</p>
       <p>Ce jeu sert à les apprendre. La souris marche toujours, elle coûte juste 5 secondes.</p>
-      <p>Les données du classement (pseudo, temps, e-mail facultatif) sont stockées dans <a href="https://grist.numerique.gouv.fr" {...ext}>Grist</a>, le tableur-base de données de La Suite numérique.</p>
+      <p>Le jeu est ouvert à tous. Vos scores restent dans votre navigateur tant que vous ne rejoignez pas le classement. Si vous le rejoignez, votre pseudo, vos meilleurs temps et votre e-mail facultatif sont stockés dans <a href="https://grist.numerique.gouv.fr" {...ext}>Grist</a>, le tableur-base de données de La Suite numérique.</p>
+      <p>Les lots du classement sont réservés aux agents publics français : nous vérifions l’adresse e-mail professionnelle des gagnants.</p>
       <p>Vous êtes agent public ? Essayez ce que vous venez d’apprendre sur <a href="https://docs.numerique.gouv.fr" {...ext}>docs.numerique.gouv.fr</a>.</p>
       <div className="row"><button className="btn about-close" type="button" onClick={onClose}>Fermer <kbd>Échap</kbd></button></div>
     </dialog>

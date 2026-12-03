@@ -66,15 +66,25 @@ async function publicId(joueur: string) {
   return Array.from(new Uint8Array(h), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
 
+// The last ranking received, shown at once on the next visit while the
+// function wakes up (it scales to zero, so a cold start takes a few seconds).
+const BOARD_CACHE = 'lave3.board';
+function cachedBoard(): Player[] | null {
+  try { return JSON.parse(localStorage.getItem(BOARD_CACHE) || 'null'); } catch { return null; }
+}
+
 /** Players ranked for the contest: most levels finished first, then the shortest total of best times. */
 export function useBoard(enabled: boolean, me: Profile | null) {
-  const [players, setPlayers] = useState<Player[] | null>(null);
+  const [players, setPlayers] = useState<Player[] | null>(cachedBoard);
+  const [stale, setStale] = useState(true); // true until this visit's ranking arrives
   const [myId, setMyId] = useState('');
   const [failed, setFailed] = useState(false);
   const refresh = useCallback(async () => {
     if (!enabled || !ONLINE) return;
     try {
-      const res = await fetch(API);
+      // A cold start can time out (504): the instance is awake by then, so try again.
+      let res = await fetch(API).catch(() => null);
+      if (!res?.ok) res = await fetch(API);
       if (!res.ok) throw new Error(String(res.status));
       const { scores } = (await res.json()) as { scores: { id: string; nom: string; niveau: string; ms: number; etoiles: number }[] };
       const by = new Map<string, Player>();
@@ -83,7 +93,9 @@ export function useBoard(enabled: boolean, me: Profile | null) {
         p.levels += 1; p.stars += s.etoiles; p.ms += s.ms;
         by.set(s.id, p);
       }
-      setPlayers([...by.values()].sort((a, b) => b.levels - a.levels || a.ms - b.ms));
+      const ranked = [...by.values()].sort((a, b) => b.levels - a.levels || a.ms - b.ms);
+      setPlayers(ranked); setStale(false);
+      try { localStorage.setItem(BOARD_CACHE, JSON.stringify(ranked)); } catch { /* storage unavailable */ }
       setFailed(false);
     } catch {
       setFailed(true);
@@ -91,7 +103,7 @@ export function useBoard(enabled: boolean, me: Profile | null) {
   }, [enabled]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (me) void publicId(me.joueur).then(setMyId); else setMyId(''); }, [me?.joueur]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { players, myId, failed, refresh };
+  return { players, myId, failed, stale, refresh };
 }
 
 const fmtTotal = (ms: number) => {
@@ -99,15 +111,18 @@ const fmtTotal = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export function Board({ players, myId, failed, total }: { players: Player[] | null; myId: string; failed: boolean; total: number }) {
-  if (failed) return <p className="small">Le classement ne répond pas pour l’instant. Vos scores restent enregistrés dans votre navigateur.</p>;
+export function Board({ players, myId, failed, stale, total }: { players: Player[] | null; myId: string; failed: boolean; stale: boolean; total: number }) {
+  if (failed && !players) return <p className="small">Le classement ne répond pas pour l’instant. Vos scores restent enregistrés dans votre navigateur.</p>;
   if (!players) return <p className="small">Chargement du classement…</p>;
   if (!players.length) return <p className="small">Personne au classement pour l’instant. À vous l’honneur !</p>;
   const top = players.slice(0, 10);
   const mine = players.findIndex((p) => p.id === myId);
   const rows: [Player, number][] = top.map((p, i) => [p, i]);
   if (mine >= 10) rows.push([players[mine], mine]);
+  const note = failed ? 'Le classement ne répond pas : voici le dernier connu.' : stale ? 'Mise à jour du classement…' : '';
   return (
+    <>
+    {note && <p className="small board-note">{note}</p>}
     <table className="board-table">
       <caption className="sr-only">Classement, du premier au dernier</caption>
       <thead><tr><th scope="col"><span aria-hidden="true">#</span><span className="sr-only">Rang</span></th><th scope="col">Joueur</th><th scope="col">Niveaux</th><th scope="col"><span aria-hidden="true">★</span><span className="sr-only">Étoiles</span></th><th scope="col">Temps total</th></tr></thead>
@@ -123,6 +138,7 @@ export function Board({ players, myId, failed, total }: { players: Player[] | nu
         ))}
       </tbody>
     </table>
+    </>
   );
 }
 
@@ -148,12 +164,12 @@ export function JoinForm({ initial, onSubmit, onCancel, cancelLabel, submitLabel
         <label><span>Pseudo <span className="opt">(facultatif)</span></span>
           <input type="text" value={nom} maxLength={24} placeholder="Ex. : Ninja du Ctrl" onChange={(e) => setNom(e.target.value)} autoComplete="nickname" />
         </label>
-        <label><span>E-mail <span className="opt">(facultatif, pour recevoir les lots)</span></span>
-          <input type="email" value={email} maxLength={254} placeholder="prenom.nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby={noticeId} />
+        <label><span>E-mail professionnel <span className="opt">(facultatif, pour les lots)</span></span>
+          <input type="email" value={email} maxLength={254} placeholder="prenom.nom@exemple.gouv.fr" onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby={noticeId} />
         </label>
       </div>
       <p className="small" id={noticeId}>
-        Sans pseudo, on vous en donne un au hasard. Votre e-mail n’est jamais affiché : il sert uniquement à contacter les gagnants, et il est supprimé après l’envoi des lots. Vous pouvez quitter le classement à tout moment depuis l’accueil. Une question : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+        Sans pseudo, on vous en donne un au hasard. Les lots sont réservés aux agents publics français : nous vérifions l’adresse e-mail des gagnants avant l’envoi. Votre e-mail n’est jamais affiché : il sert uniquement à contacter les gagnants, et il est supprimé après l’envoi des lots. Vous pouvez quitter le classement à tout moment depuis l’accueil. Une question : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
       {error && <p className="small join-error" role="alert">{error}</p>}
       <div className="row">
@@ -197,7 +213,9 @@ export function JoinModal({ joined, name, total, board, onJoin, onDecline, onClo
         <>
           <p className="eyebrow">Classement</p>
           <h2 id="join-title" className="join-title">🏆 Rejoindre le classement ?</h2>
-          <p>Comparez vos temps avec les autres joueurs, anonymement ou avec votre e-mail. Les plus rapides sur les {total} niveaux recevront des stickers et une surprise 🎁</p>
+          <p>Comparez vos temps avec les autres joueurs, sous un pseudo. Le classement est ouvert à tous.</p>
+          <p>Les plus rapides sur les {total} niveaux recevront des stickers et une surprise 🎁 Les lots sont réservés aux agents publics français : laissez votre e-mail professionnel pour y participer.</p>
+          <p className="small">Pour l’instant, vos scores restent dans ce navigateur. Rien n’est envoyé tant que vous ne rejoignez pas le classement.</p>
           <JoinForm submitLabel="Rejoindre le classement" cancelLabel="Non merci" onSubmit={onJoin} onCancel={onDecline} />
         </>
       )}
