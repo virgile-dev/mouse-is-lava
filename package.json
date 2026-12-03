@@ -15,6 +15,7 @@
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
     "@fontsource/atkinson-hyperlegible": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
+    "@gouvfr-lasuite/ui-components": "2.0.0",
     "@mantine/core": "9.8.0",
     "@mantine/hooks": "9.8.0",
     "react": "19.3.1",

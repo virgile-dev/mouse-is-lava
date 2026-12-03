@@ -28,13 +28,21 @@ await build({
 });
 
 const js = readFileSync('out/build/main.js', 'utf8').replace(/<\/script/gi, '<\\/script');
-const css = readFileSync('out/build/main.css', 'utf8').replace(/<\/style/gi, '<\\/style');
+// LaSuite UI kit dark theme: only its token block (CSS variables) from @gouvfr-lasuite/ui-components,
+// not the 650 KB of component styles. The page turns it on with the class cunningham-theme--dark on <html>,
+// set by a script because the artifact host writes its own <html>.
+const kit = readFileSync('node_modules/@gouvfr-lasuite/ui-components/dist/style.css', 'utf8');
+const darkAt = kit.indexOf('.cunningham-theme--dark{');
+if (darkAt < 0) throw new Error('UI kit: no .cunningham-theme--dark block in style.css');
+const darkTokens = kit.slice(darkAt, kit.indexOf('}', darkAt) + 1);
+const css = (darkTokens + '\n' + readFileSync('out/build/main.css', 'utf8')).replace(/<\/style/gi, '<\\/style');
 // The artifact host wraps the page in its own <html>/<head>/<body> skeleton.
 const favicon = `data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌋</text></svg>")}`;
 const page = `<title>La souris, c’est de la lave</title>
 <link rel="icon" href="${favicon}">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>${css}</style>
+<script>document.documentElement.classList.add("cunningham-theme--dark");</script>
 <div id="root"></div>
 <script>window.__SHARE_URL__ = ${JSON.stringify(shareUrl)};</script>
 <script>${js}</script>
