@@ -21,7 +21,7 @@
 
 import { createHash } from 'node:crypto';
 
-const LEVELS = new Set(['p1', 'p2', 'p3', 'p4', 'd1', 'd2', 'd3', 'd4']);
+const LEVELS = new Set(['p1', 'p2', 'p3', 'p4', 'd1', 'd2', 'd3']);
 const TABLE = 'Scores';
 const CACHE_MS = 15000;
 
