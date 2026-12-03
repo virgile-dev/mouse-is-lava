@@ -705,7 +705,8 @@ function App() {
 
   const leaderboardBody = (
     <>
-      <p className="small">Les plus rapides sur les {LEVELS.length} niveaux recevront des stickers et une surprise 🎁 Rang : niveaux terminés, puis temps total de vos meilleurs temps.</p>
+      <p className="small">Ouvert à tous. Les plus rapides sur les {LEVELS.length} niveaux recevront des stickers et une surprise 🎁 (lots réservés aux agents publics français, vérifiés par l’e-mail professionnel). Rang : niveaux terminés, puis temps total de vos meilleurs temps.</p>
+      {!profile && <p className="small">Vos scores restent dans ce navigateur tant que vous ne rejoignez pas le classement.</p>}
       <Board {...board} total={LEVELS.length} />
       {joinOpen ? (
         <JoinForm initial={profile || undefined} submitLabel={profile ? 'Enregistrer' : 'Rejoindre le classement'} cancelLabel="Annuler" onSubmit={onJoin} onCancel={() => setJoinOpen(false)} />
@@ -829,7 +830,7 @@ function App() {
               <li><b aria-hidden="true">🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
             </ul>
             {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>Voir mon badge final</button>}
-            <p className="small">Éditeur BlockNote 0.57, celui de Docs. {profile ? 'Vos meilleurs temps sont envoyés au classement.' : 'Vos scores restent dans votre navigateur.'}{' '}<a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
+            <p className="small">Éditeur BlockNote 0.57, celui de Docs. {profile ? 'Vos meilleurs temps sont envoyés au classement.' : 'Vos scores restent dans ce navigateur tant que vous ne rejoignez pas le classement.'}{' '}<a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
           </section>
         </main>
       )}
