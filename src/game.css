@@ -58,7 +58,9 @@ kbd {
   gap: 16px; flex-wrap: wrap; padding-block: 12px; max-width: 1100px; margin: 0 auto; background: var(--basalt); border-bottom: 1px solid var(--basalt-3);
 }
 .brand { font-family: var(--f-display); font-weight: 800; font-size: 1.05rem; display: flex; align-items: center; gap: 10px; }
-.brand-icon { font-size: 2em; line-height: 1; }
+.brand-icon { font-size: 1.4em; line-height: 1; }
+/* The Docs logo (white version): its drawing fills about 3/5 of the file's height. */
+.brand-logo { height: 48px; width: auto; display: block; margin-block: -6px; }
 .brand { color: inherit; text-decoration: none; border-radius: 8px; }
 .brand:hover { color: var(--lava-1); }
 .quit { font: inherit; font-size: 1.1rem; line-height: 1; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--basalt-3); background: none; color: var(--ash); cursor: pointer; display: grid; place-items: center; }

@@ -1,6 +1,7 @@
 import '@blocknote/mantine/style.css';
 import './fonts.css';
 import './game.css';
+import docsLogo from './logo-docs-white.svg';
 
 import { BlockNoteSchema } from '@blocknote/core';
 import { fr as frDictionary } from '@blocknote/core/locales';
@@ -742,7 +743,7 @@ function App() {
 
       <header className="hud">
         <div className="hud-start">
-          <a className="brand" href="#" title="Retour à l’accueil" onClick={(e) => { e.preventDefault(); quit(); }}><span className="brand-icon" aria-hidden="true">⌨️</span>Défi clavier · Docs</a>
+          <a className="brand" href="#" title="Retour à l’accueil" onClick={(e) => { e.preventDefault(); quit(); }}><img className="brand-logo" src={docsLogo} alt="Docs" />Défi clavier<span className="brand-icon" aria-hidden="true">⌨️</span></a>
           {screen !== 'play' && screen !== 'countdown' && (
             <nav className="hud-links" aria-label="Menu">
               {ONLINE && <a className="about-link" href="#classement" onClick={(e) => { e.preventDefault(); openBoard(); }}><span aria-hidden="true">🏆 </span>Classement</a>}
