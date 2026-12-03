@@ -12,6 +12,7 @@ La souris marche, mais chaque clic coûte 5 secondes. Le clavier, lui, est gratu
 - **Étoiles** par niveau : une pour finir, une sans clic de souris, une sous le temps de référence.
 - **Défi aléatoire** : une mission tirée au sort dans chaque niveau, à chaque partie. Missions plus faciles sur les niveaux pas encore joués, plus difficiles sur ceux réussis à 3 étoiles. Résultat en grille 🟩 🟨 🟥 et record personnel.
 - **Classement partagé**, proposé après le premier niveau : pseudo facultatif, e-mail facultatif pour recevoir les lots (jamais affiché), départage par niveaux terminés puis temps total. On peut le rejoindre, modifier son profil ou le quitter depuis l’accueil. Il ne marche que sur la page publiée (et `localhost`) ; ouvert en fichier local, le jeu garde ses scores dans le navigateur.
+- **Statistiques anonymes** avec PostHog (projet 251482, hébergé en Europe) : pages vues, parties commencées, terminées ou abandonnées (niveau, temps, clics, étoiles), classement, partages. Sans cookie ni stockage dans le navigateur, sans enregistrement de session ; le pseudo des liens de défi (après `#`) est retiré des adresses. Actif seulement sur une page en `https` hors `localhost`, donc jamais pendant les tests.
 - **Badge** image et **lien de défi** (`#defi-<prénom>-<niveau | tout>-<secondes>`) à partager.
 
 Chaque mission vérifie l’état de l’éditeur, pas la méthode : clavier, Markdown, menu `/` ou souris, tout compte, seul le temps change.
@@ -52,6 +53,7 @@ Teste le classement contre la vraie fonction et le vrai document Grist (sert `ou
 |---|---|
 | `src/levels.ts` | Niveaux et missions : contenu de départ, position du curseur, indice, vérification |
 | `src/main.tsx` | Écrans, chrono, pénalités, défi aléatoire, badges, éditeur BlockNote configuré comme Docs |
+| `src/analytics.ts` | Statistiques anonymes PostHog : réglages et liste des événements |
 | `src/leaderboard.tsx` | Classement partagé : proposition après le premier niveau, formulaire, tableau, appels à l’API |
 | `api/` | API du classement : fonction Scaleway entre le jeu et Grist, qui garde la clé Grist (voir `api/README.md`) |
 | `src/comments.ts` | Fils de commentaires en mémoire pour le niveau « Commenter » |

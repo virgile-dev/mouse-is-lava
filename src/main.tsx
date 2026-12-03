@@ -2,6 +2,7 @@ import '@blocknote/mantine/style.css';
 import './fonts.css';
 import './game.css';
 import docsLogo from './logo-docs-white.svg';
+import { track } from './analytics';
 
 import { BlockNoteSchema } from '@blocknote/core';
 import { fr as frDictionary } from '@blocknote/core/locales';
@@ -376,7 +377,7 @@ function ShareText({ text }: { text: string }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const copyText = () => {
     const fallback = () => { ta.current?.focus(); ta.current?.select(); setStatus(`Le texte est sélectionné : copiez-le avec ${LABEL.Mod}+C.`); };
-    try { navigator.clipboard.writeText(text).then(() => setStatus('Message copié. Collez-le dans Tchap, LinkedIn ou un courriel.'), fallback); } catch { fallback(); }
+    try { navigator.clipboard.writeText(text).then(() => (track('share_message_copied'), setStatus('Message copié. Collez-le dans Tchap, LinkedIn ou un courriel.')), fallback); } catch { fallback(); }
   };
   return (
     <div className="share">
@@ -399,7 +400,7 @@ function CopyBadge({ badge }: { badge: HTMLCanvasElement | null }) {
     if (!(window as any).ClipboardItem) { fail(); return; }
     try {
       const blob = new Promise<Blob>((res) => badge.toBlob((b) => res(b!), 'image/png'));
-      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => setStatus('Badge copié dans le presse-papiers.'), fail);
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => { track('badge_copied'); setStatus('Badge copié dans le presse-papiers.'); }, fail);
     } catch { fail(); }
   };
   return (
@@ -473,6 +474,7 @@ function App() {
   const [badge, setBadge] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   useEffect(() => () => { if (badge) URL.revokeObjectURL(badge.url); }, [badge]);
   const defi = useMemo(readDefi, []);
+  useEffect(() => { if (defi) track('challenge_link_opened', { level_id: defi.level === 'tout' ? 'tout' : LEVELS[defi.level].id }); }, [defi]);
   // Shared leaderboard: asked once, after the first level finished.
   const [member, setMember] = useState<Membership>(loadMembership);
   const profile = member && member !== 'out' ? member : null;
@@ -481,12 +483,13 @@ function App() {
   const [modal, setModal] = useState<'ask' | 'joined' | null>(null);
   const [about, setAbout] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false); // the leaderboard modal, from the header
-  const openBoard = () => { setJoinOpen(false); setBoardOpen(true); void board.refresh(); };
+  const openBoard = () => { track('leaderboard_opened'); setJoinOpen(false); setBoardOpen(true); void board.refresh(); };
   const board = useBoard(ONLINE, profile);
   const setMembership = (m: Membership) => { saveMembership(m); setMember(m); };
   const localScores = (r: Results) => Object.entries(r).map(([niveau, x]) => ({ niveau, ms: Math.round(x.ms), etoiles: x.stars, clics: x.clicks }));
   const onJoin = async (nom: string, email: string) => {
     const p = profile ? await updateProfile(profile, nom, email) : await join(nom, email, localScores(results));
+    if (!profile) track('leaderboard_joined', { with_email: !!email.trim() });
     setMembership(p); setJoinOpen(false);
     if (modal === 'ask') setModal('joined');
     void board.refresh();
@@ -494,6 +497,7 @@ function App() {
   const onLeave = async () => {
     if (!profile || !confirm('Quitter le classement ? Votre pseudo, vos temps et votre e-mail seront supprimés du classement.')) return;
     try { await leave(profile); } catch { showToast('Le classement ne répond pas. Réessayez dans un moment.'); return; }
+    track('leaderboard_left');
     setMembership('out'); setJoinOpen(false);
     void board.refresh();
   };
@@ -577,6 +581,7 @@ function App() {
       showToast(`🔒 Terminez d’abord le niveau ${prevInTrack(next.level) + 1}.`); return;
     }
     if (next.kind === 'random') setPicked(randomMissions(results));
+    track('game_started', { mode: next.kind, level_id: next.kind === 'level' ? LEVELS[next.level].id : null, from_challenge: !!defi });
     setRun(next); setMi(0); setClicks(0); clicksRef.current = 0; missionClicks.current = 0; hinted.current = false; log.current = [];
     penalty.current = 0; setWon(false); setSabotaged(false); setBadge(null); setModal(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -597,6 +602,7 @@ function App() {
       const next = better ? { ...results, [id]: { ms, clicks: c, stars } } : results;
       store.set('lave3.results', next); setResults(next);
       setLast({ ms, clicks: c, stars, best: better, log: log.current });
+      track('game_completed', { mode: 'level', level_id: id, duration_ms: Math.round(ms), mouse_clicks: c, stars, personal_best: better });
       if (ONLINE && member === null) later(() => setModal('ask'), 900);
       if (profile && better && ONLINE) void sendScore(profile, { niveau: id, ms: Math.round(ms), etoiles: stars, clics: c }).then(() => board.refresh());
     } else {
@@ -606,6 +612,7 @@ function App() {
         store.set('lave3.random', b); setRandomBest(b);
       }
       setLast({ ms, clicks: c, stars: 0, best, log: log.current });
+      track('game_completed', { mode: 'random', level_id: null, duration_ms: Math.round(ms), mouse_clicks: c, stars: null, personal_best: best });
     }
     setScreen('result');
   }, [run, results, randomBest, profile, member]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -622,6 +629,9 @@ function App() {
   }, [mi, missions.length, finish]);
   // Leave the run (or any screen) and go back home, dropping pending timers.
   const quit = () => {
+    if (screen === 'countdown' || screen === 'play') {
+      track('game_quit', { mode: run.kind, level_id: run.kind === 'level' ? LEVELS[run.level].id : null, mission: mi + 1, mouse_clicks: clicksRef.current });
+    }
     timers.current.forEach(clearTimeout); timers.current = [];
     setWon(false); setSabotaged(false); setModal(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -760,7 +770,7 @@ function App() {
           {screen !== 'play' && screen !== 'countdown' && (
             <nav className="hud-links" aria-label="Menu">
               {ONLINE && <a className="about-link" href="#classement" onClick={(e) => { e.preventDefault(); openBoard(); }}><span aria-hidden="true">🏆 </span>Classement</a>}
-              <a className="about-link" href="#a-propos" onClick={(e) => { e.preventDefault(); setAbout(true); }}>À propos</a>
+              <a className="about-link" href="#a-propos" onClick={(e) => { e.preventDefault(); track('about_opened'); setAbout(true); }}>À propos</a>
             </nav>
           )}
           {screen !== 'home' && <button type="button" className="quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>}
