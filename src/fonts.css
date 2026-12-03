@@ -1,18 +1,10 @@
 /* The game's fonts, embedded in the page (no request to Google Fonts).
    Files from Fontsource (SIL Open Font License), Latin subset only: it covers French.
    The family names are the ones game.css and the badge use. */
+/* Inter, the LaSuite UI kit font. Variable font: weights 100 to 900. */
 @font-face {
-  font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 400; font-display: swap;
-  src: url("../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 700; font-display: swap;
-  src: url("../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
-}
-/* Variable font: weights 200 to 800 and optical size 12 to 96. */
-@font-face {
-  font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 200 800; font-display: swap;
-  src: url("../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2-variations");
+  font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
 }
 @font-face {
   font-family: "JetBrains Mono"; font-style: normal; font-weight: 500; font-display: swap;

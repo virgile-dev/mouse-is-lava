@@ -23,8 +23,8 @@
   --ok-bg: var(--c--contextuals--background--semantic--success--tertiary);
   --ok-edge: var(--c--contextuals--border--semantic--success--tertiary);
   --edge: var(--c--contextuals--border--semantic--neutral--primary); /* field borders: 3:1 against the dark backgrounds */
-  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  --f-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
 }

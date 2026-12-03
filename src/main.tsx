@@ -328,7 +328,7 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
   const x = c.getContext('2d')!;
   try {
     await Promise.all([
-      document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('700 40px "Atkinson Hyperlegible"'),
+      document.fonts.load('800 80px "Inter"'), document.fonts.load('700 40px "Inter"'),
       document.fonts.load('700 34px "JetBrains Mono"'),
     ]);
   } catch { /* fallback fonts */ }
@@ -352,19 +352,19 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
   x.fillStyle = '#aea7ba'; x.font = '700 24px "JetBrains Mono", monospace';
   x.fillText(d.kicker.toUpperCase(), tx, 150);
   let size = 80; x.fillStyle = '#f4f1f8';
-  do { x.font = `800 ${size}px "Bricolage Grotesque", sans-serif`; size -= 4; } while (x.measureText(d.title).width > W - tx - 60 && size > 36);
+  do { x.font = `800 ${size}px "Inter", sans-serif`; size -= 4; } while (x.measureText(d.title).width > W - tx - 60 && size > 36);
   x.fillText(d.title, tx, 240);
-  x.fillStyle = '#ffc23a'; x.font = '700 42px "Atkinson Hyperlegible", sans-serif';
+  x.fillStyle = '#ffc23a'; x.font = '700 42px "Inter", sans-serif';
   x.fillText(d.name.slice(0, 24), tx, 305);
   x.fillStyle = '#f4f1f8'; x.font = '700 34px "JetBrains Mono", monospace';
   x.fillText(d.line, tx, 365);
   if (d.stamp) {
     x.save(); x.translate(W - 170, 100); x.rotate(-0.18);
     x.strokeStyle = '#ffc23a'; x.lineWidth = 5; x.beginPath(); x.rect(-130, -40, 260, 80); x.stroke();
-    x.fillStyle = '#ffc23a'; x.font = '800 30px "Bricolage Grotesque", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#ffc23a'; x.font = '800 30px "Inter", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(d.stamp, 0, 2); x.restore();
   }
-  x.fillStyle = '#2a1206'; x.font = '700 24px "Atkinson Hyperlegible", sans-serif'; x.textAlign = 'left';
+  x.fillStyle = '#2a1206'; x.font = '700 24px "Inter", sans-serif'; x.textAlign = 'left';
   x.fillText(`La souris, c’est de la lave · ${new Date().toLocaleDateString('fr-FR')}`, 48, H - 34);
   return c;
 }
