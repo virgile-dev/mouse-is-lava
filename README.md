@@ -13,6 +13,7 @@ La souris marche, mais chaque clic coûte 5 secondes. Le clavier, lui, est gratu
 - **Défi aléatoire** : une mission tirée au sort dans chaque niveau, à chaque partie. Missions plus faciles sur les niveaux pas encore joués, plus difficiles sur ceux réussis à 3 étoiles. Résultat en grille 🟩 🟨 🟥 et record personnel.
 - **Classement partagé**, proposé après le premier niveau : pseudo facultatif, e-mail facultatif pour recevoir les lots (jamais affiché), départage par niveaux terminés puis temps total. On peut le rejoindre, modifier son profil ou le quitter depuis l’accueil. Il ne marche que sur la page publiée (et `localhost`) ; ouvert en fichier local, le jeu garde ses scores dans le navigateur.
 - **Statistiques anonymes** avec PostHog (projet 251482, hébergé en Europe) : pages vues, parties commencées, terminées ou abandonnées (niveau, temps, clics, étoiles), classement, partages. Sans cookie ni stockage dans le navigateur, sans enregistrement de session ; le pseudo des liens de défi (après `#`) est retiré des adresses. Actif seulement sur une page en `https` hors `localhost`, donc jamais pendant les tests.
+- **En français et en anglais** : la langue du navigateur choisit (français pour tout `fr-*`, anglais sinon), le lien « English / Français » de l’en-tête la change et s’en souvient, `?lang=fr` ou `?lang=en` la force. Chaque événement PostHog porte la langue (`lang`).
 - **Badge** image et **lien de défi** (`#defi-<prénom>-<niveau | tout>-<secondes>`) à partager.
 
 Chaque mission vérifie l’état de l’éditeur, pas la méthode : clavier, Markdown, menu `/` ou souris, tout compte, seul le temps change.
@@ -39,7 +40,7 @@ SHARE_URL=https://claude.ai/artifact/… npm run build
 npm test
 ```
 
-Les tests jouent les 8 niveaux et le défi aléatoire au clavier dans Chromium (Playwright). Il faut Node 20 ou plus.
+Les tests jouent tous les niveaux et le défi aléatoire au clavier dans Chromium (Playwright), en français puis en anglais. Il faut Node 20 ou plus.
 
 ```bash
 node tests/leaderboard.cjs
@@ -52,6 +53,7 @@ Teste le classement contre la vraie fonction et le vrai document Grist (sert `ou
 | Fichier | Rôle |
 |---|---|
 | `src/levels.ts` | Niveaux et missions : contenu de départ, position du curseur, indice, vérification |
+| `src/i18n.ts` | Langue de la page (français ou anglais) et `t(fr, en)`, qui choisit le texte |
 | `src/main.tsx` | Écrans, chrono, pénalités, défi aléatoire, badges, éditeur BlockNote configuré comme Docs |
 | `src/analytics.ts` | Statistiques anonymes PostHog : réglages et liste des événements |
 | `src/leaderboard.tsx` | Classement partagé : proposition après le premier niveau, formulaire, tableau, appels à l’API |

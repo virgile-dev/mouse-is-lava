@@ -7,8 +7,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 
 const shareUrl = process.env.SHARE_URL || '';
 
-// Keep the French and English emoji data only: the game is in French, and
-// the other languages would add about 4 MB.
+// Keep the French and English emoji data only: the game is in French and
+// English, and the other languages would add about 4 MB.
 const onlyFrEmoji = {
   name: 'only-fr-emoji',
   setup(b) {

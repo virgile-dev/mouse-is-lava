@@ -3,9 +3,10 @@ import './fonts.css';
 import './game.css';
 import docsLogo from './logo-docs-white.svg';
 import { track } from './analytics';
+import { LANG, plural, switchLang, t } from './i18n';
 
 import { BlockNoteSchema } from '@blocknote/core';
-import { fr as frDictionary } from '@blocknote/core/locales';
+import { en as enDictionary, fr as frDictionary } from '@blocknote/core/locales';
 import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { BlockNoteView } from '@blocknote/mantine';
 import { CommentsExtension } from '@blocknote/core/comments';
@@ -27,22 +28,35 @@ import { LEVELS, Level, Mission, Option, TRACKS, TrackId, isMac } from './levels
 
 // ---------- Constants ----------
 const SHARE_URL = (window as any).__SHARE_URL__ || '';
+const GAME_NAME = t('La souris, c’est de la lave', 'The mouse is lava');
 const PENALTY_MS = 5000;
 const HINT_DELAY = 4000;
 const LIST_URL = 'https://docs.numerique.gouv.fr/docs/f6bd1ef8-68ed-4561-9331-c56f9ce157ee/';
 const LABEL: Record<string, string> = {
-  Mod: isMac ? '⌘' : 'Ctrl', Alt: isMac ? '⌥' : 'Alt', Shift: isMac ? '⇧' : 'Maj',
-  Enter: 'Entrée', Space: 'Espace', Home: 'Début', End: 'Fin', Tab: 'Tab ⇥',
+  Mod: isMac ? '⌘' : 'Ctrl', Alt: isMac ? '⌥' : 'Alt', Shift: isMac ? '⇧' : t('Maj', 'Shift'),
+  Enter: t('Entrée', 'Enter'), Space: t('Espace', 'Space'), Home: t('Début', 'Home'), End: t('Fin', 'End'), Tab: 'Tab ⇥',
+  Escape: t('Échap', 'Esc'),
 };
 const TOTAL_STARS = LEVELS.length * 3;
+// Words used in several places.
+const RANDOM = t('Défi aléatoire', 'Random challenge');
+const CHALLENGE = t('Défi clavier Docs', 'Docs keyboard challenge');
+const LEADERBOARD = t('Classement', 'Leaderboard');
+const JOIN = t('Rejoindre le classement', 'Join the leaderboard');
+const FINAL_BADGE = t('Voir mon badge final', 'See my final badge');
+const ALL_LEVELS = t('Tous les niveaux', 'All levels');
+const STARS = t('étoiles', 'stars');
+const SCORES_LOCAL = t('Vos scores restent dans ce navigateur tant que vous ne rejoignez pas le classement.', 'Your scores stay in this browser until you join the leaderboard.');
+const QUIT_TITLE = t('Quitter (Échap)', 'Quit (Esc)');
+const QUIT_LABEL = t('Quitter et revenir à l’accueil', 'Quit and go back to the home page');
 const TIERS = [
-  { min: TOTAL_STARS, emoji: '👑', name: 'Zéro souris', line: 'Le clavier vous obéit au doigt et à l’œil.' },
-  { min: Math.ceil(TOTAL_STARS * 0.75), emoji: '🥷', name: 'Ninja du raccourci', line: 'Rapide, précis, silencieux.' },
-  { min: Math.ceil(TOTAL_STARS * 0.5), emoji: '⚡', name: 'Clavier agile', line: 'Encore quelques étoiles et vous passez ninja.' },
-  { min: 0, emoji: '🐢', name: 'Mulot en formation', line: 'Rejouez un niveau : la deuxième partie va deux fois plus vite.' },
+  { min: TOTAL_STARS, emoji: '👑', name: t('Zéro souris', 'Zero mouse'), line: t('Le clavier vous obéit au doigt et à l’œil.', 'The keyboard obeys your every command.') },
+  { min: Math.ceil(TOTAL_STARS * 0.75), emoji: '🥷', name: t('Ninja du raccourci', 'Shortcut ninja'), line: t('Rapide, précis, silencieux.', 'Fast, precise, silent.') },
+  { min: Math.ceil(TOTAL_STARS * 0.5), emoji: '⚡', name: t('Clavier agile', 'Nimble fingers'), line: t('Encore quelques étoiles et vous passez ninja.', 'A few more stars and you become a ninja.') },
+  { min: 0, emoji: '🐢', name: t('Mulot en formation', 'Mouse in training'), line: t('Rejouez un niveau : la deuxième partie va deux fois plus vite.', 'Replay a level: the second run goes twice as fast.') },
 ];
 
-// Mirrors the Docs editor: default BlockNote blocks, French dictionary,
+// Mirrors the Docs editor: default BlockNote blocks, the dictionary of the page's language,
 // the same table options, and a / menu without headings 4 to 6.
 const schema = BlockNoteSchema.create();
 const TABLES = { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true };
@@ -53,23 +67,26 @@ const store = {
   set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// 'anonyme' stays the slug of a nameless player in both languages, so challenge links work in both.
 const slug = (s: string) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20) || 'anonyme';
 const unslug = (s: string) => s.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 function fmt(ms: number) {
   const s = Math.max(0, ms) / 1000, m = Math.floor(s / 60), sec = s - m * 60;
-  return `${m}:${sec.toFixed(1).padStart(4, '0').replace('.', ',')}`;
+  return `${m}:${sec.toFixed(1).padStart(4, '0').replace('.', t(',', '.'))}`;
 }
 const fmtShort = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const starStr = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 // Stars as screen readers should say them.
-const StarsImg = ({ n }: { n: number }) => <span role="img" aria-label={`${n} étoile${n > 1 ? 's' : ''} sur 3`}>{starStr(n)}</span>;
+const starsLabel = (n: number) => t(`${n} étoile${plural(n)} sur 3`, `${n} star${plural(n)} out of 3`);
+const StarsImg = ({ n }: { n: number }) => <span role="img" aria-label={starsLabel(n)}>{starStr(n)}</span>;
+const clicksText = (n: number) => t(`${n} clic${plural(n)} de souris`, `${n} mouse click${plural(n)}`);
 const starEmoji = (n: number) => '⭐'.repeat(n) || '—';
 // Speed against the reference time: a leopard at or under it without any mouse
 // click, a rabbit up to one and a half times it, a turtle beyond.
 const SPEEDS = [
-  { max: 1, emoji: '🐆', name: 'Léopard', line: 'Rapide comme un léopard' },
-  { max: 1.5, emoji: '🐇', name: 'Lapin', line: 'Vif comme un lapin' },
-  { max: Infinity, emoji: '🐢', name: 'Tortue', line: 'Tranquille comme une tortue' },
+  { max: 1, emoji: '🐆', name: t('Léopard', 'Leopard'), line: t('Rapide comme un léopard', 'Fast as a leopard') },
+  { max: 1.5, emoji: '🐇', name: t('Lapin', 'Rabbit'), line: t('Vif comme un lapin', 'Quick as a rabbit') },
+  { max: Infinity, emoji: '🐢', name: t('Tortue', 'Turtle'), line: t('Tranquille comme une tortue', 'Easy-going as a turtle') },
 ];
 const speedOf = (ms: number, parMs: number, clicks: number) => SPEEDS.find((s) => ms <= parMs * s.max && !(s.max === 1 && clicks > 0))!;
 const stampOf = (s: (typeof SPEEDS)[number]) => `${s.emoji} ${s.name.toUpperCase()}`;
@@ -102,7 +119,7 @@ function readDefi(): Defi {
   if (!m) return null;
   const lv = /^[pd]\d$/.test(m[2]) ? levelIndex(m[2]) : /^\d$/.test(m[2]) ? levelIndex(LEGACY[+m[2]]?.[0] || '') : 'tout' as const;
   if (lv === -1) return null;
-  return { name: m[1] === 'anonyme' ? 'Quelqu’un' : unslug(m[1]), level: lv, secs: +m[3] };
+  return { name: m[1] === 'anonyme' ? t('Quelqu’un', 'Someone') : unslug(m[1]), level: lv, secs: +m[3] };
 }
 const baseUrl = () => SHARE_URL || location.href.split('#')[0];
 
@@ -112,11 +129,11 @@ function Keys({ opts }: { opts: Option[] }) {
     <span className="keys">
       {opts.map((opt, i) => (
         <span className="combo-wrap" key={i}>
-          {i > 0 && <span className="or">ou</span>}
+          {i > 0 && <span className="or">{t('ou', 'or')}</span>}
           <span className="combo">
             {opt.seq.map((combo, j) => (
               <span className="combo" key={j}>
-                {j > 0 && <span className="then">puis</span>}
+                {j > 0 && <span className="then">{t('puis', 'then')}</span>}
                 {combo.map((k, n) => (
                   <span className="combo" key={n}>
                     {n > 0 && <span className="plus">+</span>}
@@ -238,8 +255,8 @@ function Lava({ level }: { level: number }) {
 
 // ---------- Mission editor (real BlockNote) ----------
 // The French dictionary advertises Mod+Shift+X for strikethrough, but the
-// actual Tiptap shortcut is Mod+Shift+S.
-const DICTIONARY = {
+// actual Tiptap shortcut is Mod+Shift+S (the English one has it right).
+const DICTIONARY = LANG === 'en' ? enDictionary : {
   ...frDictionary,
   formatting_toolbar: {
     ...frDictionary.formatting_toolbar,
@@ -259,7 +276,7 @@ function MissionEditor({ mission, me, onDone, onSabotage }: { mission: Mission; 
       threadStore: store,
       resolveUsers: async (ids: string[]) => ids.map((uid) => (uid === CAMILLE
         ? { id: uid, username: 'Camille', avatarUrl: avatar('Camille', '#7a4fd6') }
-        : { id: uid, username: me || 'Vous', avatarUrl: avatar(me || 'V', '#3d4fe0') })),
+        : { id: uid, username: me || t('Vous', 'You'), avatarUrl: avatar(me || t('V', 'Y'), '#3d4fe0') })),
     })] : [],
   });
   const ready = useRef(false);
@@ -367,7 +384,7 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
     x.fillText(d.stamp, 0, 2); x.restore();
   }
   x.fillStyle = '#2a1206'; x.font = '700 24px "Inter", sans-serif'; x.textAlign = 'left';
-  x.fillText(`La souris, c’est de la lave · ${new Date().toLocaleDateString('fr-FR')}`, 48, H - 34);
+  x.fillText(`${GAME_NAME} · ${new Date().toLocaleDateString(t('fr-FR', 'en-GB'))}`, 48, H - 34);
   return c;
 }
 
@@ -376,15 +393,15 @@ function ShareText({ text }: { text: string }) {
   const [status, setStatus] = useState('');
   const ta = useRef<HTMLTextAreaElement>(null);
   const copyText = () => {
-    const fallback = () => { ta.current?.focus(); ta.current?.select(); setStatus(`Le texte est sélectionné : copiez-le avec ${LABEL.Mod}+C.`); };
-    try { navigator.clipboard.writeText(text).then(() => (track('share_message_copied'), setStatus('Message copié. Collez-le dans Tchap, LinkedIn ou un courriel.')), fallback); } catch { fallback(); }
+    const fallback = () => { ta.current?.focus(); ta.current?.select(); setStatus(t(`Le texte est sélectionné : copiez-le avec ${LABEL.Mod}+C.`, `The text is selected: copy it with ${LABEL.Mod}+C.`)); };
+    try { navigator.clipboard.writeText(text).then(() => (track('share_message_copied'), setStatus(t('Message copié. Collez-le dans Tchap, LinkedIn ou un courriel.', 'Message copied. Paste it in Tchap, LinkedIn or an email.'))), fallback); } catch { fallback(); }
   };
   return (
     <div className="share">
-      <label htmlFor="share-text">Le message à partager, avec votre lien de défi</label>
+      <label htmlFor="share-text">{t('Le message à partager, avec votre lien de défi', 'The message to share, with your challenge link')}</label>
       <textarea id="share-text" ref={ta} readOnly value={text} />
       <div className="row">
-        <button className="btn ghost" type="button" onClick={copyText}>Copier le message</button>
+        <button className="btn ghost" type="button" onClick={copyText}>{t('Copier le message', 'Copy the message')}</button>
       </div>
       <p className="status" role="status">{status}</p>
     </div>
@@ -396,16 +413,16 @@ function CopyBadge({ badge }: { badge: HTMLCanvasElement | null }) {
   const [status, setStatus] = useState('');
   if (!badge) return null;
   const copyImg = () => {
-    const fail = () => setStatus('Copie d’image bloquée ici. Clic droit sur le badge › Copier l’image (là, la souris est autorisée 😉).');
+    const fail = () => setStatus(t('Copie d’image bloquée ici. Clic droit sur le badge › Copier l’image (là, la souris est autorisée 😉).', 'Copying images is blocked here. Right-click the badge › Copy image (the mouse is allowed for that 😉).'));
     if (!(window as any).ClipboardItem) { fail(); return; }
     try {
       const blob = new Promise<Blob>((res) => badge.toBlob((b) => res(b!), 'image/png'));
-      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => { track('badge_copied'); setStatus('Badge copié dans le presse-papiers.'); }, fail);
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => { track('badge_copied'); setStatus(t('Badge copié dans le presse-papiers.', 'Badge copied to the clipboard.')); }, fail);
     } catch { fail(); }
   };
   return (
     <div className="copy-badge">
-      <button className="btn ghost" type="button" onClick={copyImg}>Copier le badge</button>
+      <button className="btn ghost" type="button" onClick={copyImg}>{t('Copier le badge', 'Copy the badge')}</button>
       <p className="status" role="status">{status}</p>
     </div>
   );
@@ -437,15 +454,16 @@ type Screen = 'home' | 'countdown' | 'play' | 'result' | 'final';
 type Run = { kind: 'level'; level: number } | { kind: 'random' };
 type MissionLog = { clicks: number; hinted: boolean };
 // What each square means, always shown on the game screen.
-const SquareLegend = () => <p className="legend">🟩 sans aide · 🟨 avec l’indice · 🟥 avec la souris</p>;
+const SQUARES = { green: t('sans aide', 'no help'), yellow: t('avec l’indice', 'with the hint'), red: t('avec la souris', 'with the mouse') };
+const SquareLegend = () => <p className="legend">🟩 {SQUARES.green} · 🟨 {SQUARES.yellow} · 🟥 {SQUARES.red}</p>;
 const square = (m: MissionLog) => (m.clicks ? '🟥' : m.hinted ? '🟨' : '🟩');
 // What a grid of squares says, for screen readers.
 const squaresLabel = (grid: string) => {
   const n = (s: string) => grid.split(s).length - 1;
-  return [[n('🟩'), 'sans aide'], [n('🟨'), 'avec l’indice'], [n('🟥'), 'avec la souris']]
-    .filter(([c]) => c).map(([c, t]) => `${c} ${t}`).join(', ') || 'Aucune mission';
+  return [[n('🟩'), SQUARES.green], [n('🟨'), SQUARES.yellow], [n('🟥'), SQUARES.red]]
+    .filter(([c]) => c).map(([c, label]) => `${c} ${label}`).join(', ') || t('Aucune mission', 'No mission');
 };
-const missionLabel = (m: Mission) => (typeof m.text === 'function' ? 'Annuler la bêtise du chat' : m.text.replace(/\.$/, ''));
+const missionLabel = (m: Mission) => (typeof m.text === 'function' ? t('Annuler la bêtise du chat', 'Undo the cat’s mischief') : m.text.replace(/\.$/, ''));
 // Each track unlocks in order; both tracks are open from the start.
 const prevInTrack = (i: number) => (i > 0 && LEVELS[i - 1].track === LEVELS[i].track ? i - 1 : -1);
 // A level with a score stays open (scores carried over from the old levels).
@@ -495,8 +513,8 @@ function App() {
     void board.refresh();
   };
   const onLeave = async () => {
-    if (!profile || !confirm('Quitter le classement ? Votre pseudo, vos temps et votre e-mail seront supprimés du classement.')) return;
-    try { await leave(profile); } catch { showToast('Le classement ne répond pas. Réessayez dans un moment.'); return; }
+    if (!profile || !confirm(t('Quitter le classement ? Votre pseudo, vos temps et votre e-mail seront supprimés du classement.', 'Leave the leaderboard? Your nickname, your times and your email will be removed from it.'))) return;
+    try { await leave(profile); } catch { showToast(t('Le classement ne répond pas. Réessayez dans un moment.', 'The leaderboard is not responding. Try again in a moment.')); return; }
     track('leaderboard_left');
     setMembership('out'); setJoinOpen(false);
     void board.refresh();
@@ -521,10 +539,12 @@ function App() {
   const L = run.kind === 'level' ? LEVELS[run.level] : null;
   const missions: Mission[] = run.kind === 'level' ? LEVELS[run.level].missions : picked.map((p) => p.mission);
   const M = missions[mi];
+  // Which mission this is, whatever the language (for the tests): level id and index in the level.
+  const missionId = run.kind === 'level' ? `${LEVELS[run.level].id}-${mi}` : picked[mi] ? `${LEVELS[picked[mi].level].id}-${picked[mi].index}` : '';
   // Reference time of the run: a level's own, or each drawn mission's share of its level's.
   const parMs = run.kind === 'level' ? LEVELS[run.level].par * 1000 : picked.reduce((t, p) => t + (LEVELS[p.level].par * 1000) / LEVELS[p.level].missions.length, 0);
   currentMission.current = screen === 'play' ? M : undefined;
-  const runTitle = run.kind === 'level' ? `Niveau ${run.level + 1} · ${LEVELS[run.level].title}` : 'Défi aléatoire';
+  const runTitle = run.kind === 'level' ? `${t('Niveau', 'Level')} ${run.level + 1} · ${LEVELS[run.level].title}` : RANDOM;
   const allDone = LEVELS.every((_, i) => resultOf(results, i));
   const starsIn = (idx: number[]) => idx.reduce((s, i) => s + (resultOf(results, i)?.stars || 0), 0);
   const totalStars = starsIn(LEVELS.map((_, i) => i));
@@ -553,13 +573,16 @@ function App() {
   // Docs has no keyboard path for yet (opening or creating a comment).
   useEffect(() => {
     if (screen !== 'play') return;
-    const lines = ['Aïe ! La souris, c’est de la lave.', 'Ça brûle ! Lâchez ce mulot.', 'Pas touche à la souris !', 'Le clavier, rien que le clavier.'];
+    const lines = t(
+      ['Aïe ! La souris, c’est de la lave.', 'Ça brûle ! Lâchez ce mulot.', 'Pas touche à la souris !', 'Le clavier, rien que le clavier.'],
+      ['Ouch! The mouse is lava.', 'It burns! Let go of that rodent.', 'Hands off the mouse!', 'The keyboard, nothing but the keyboard.'],
+    );
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       const target = e.target as Element | null;
       if (target?.closest?.('.quit, .brand')) return;
-      if (currentMission.current?.comments && target?.closest?.('.bn-thread-mark, [aria-label="Ajouter un commentaire"]')) {
-        showToast('🖱️ Clic offert : Docs n’a pas encore de raccourci pour ça.');
+      if (currentMission.current?.comments && target?.closest?.(`.bn-thread-mark, [aria-label="${DICTIONARY.formatting_toolbar.comment.tooltip}"]`)) {
+        showToast(t('🖱️ Clic offert : Docs n’a pas encore de raccourci pour ça.', '🖱️ Free click: Docs has no shortcut for this yet.'));
         return;
       }
       const now = performance.now();
@@ -578,7 +601,7 @@ function App() {
 
   const start = (next: Run) => {
     if (next.kind === 'level' && !isUnlocked(results, next.level) && !(defi && defi.level === next.level)) {
-      showToast(`🔒 Terminez d’abord le niveau ${prevInTrack(next.level) + 1}.`); return;
+      showToast(t(`🔒 Terminez d’abord le niveau ${prevInTrack(next.level) + 1}.`, `🔒 Finish level ${prevInTrack(next.level) + 1} first.`)); return;
     }
     if (next.kind === 'random') setPicked(randomMissions(results));
     track('game_started', { mode: next.kind, level_id: next.kind === 'level' ? LEVELS[next.level].id : null, from_challenge: !!defi });
@@ -586,7 +609,7 @@ function App() {
     penalty.current = 0; setWon(false); setSabotaged(false); setBadge(null); setModal(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
     setScreen('countdown');
-    const steps = ['3', '2', '1', 'Go !'];
+    const steps = ['3', '2', '1', t('Go !', 'Go!')];
     steps.forEach((s, i) => later(() => setCount(s), i * 600));
     later(() => { t0.current = performance.now(); missionStart.current = t0.current; setScreen('play'); }, steps.length * 600);
   };
@@ -637,7 +660,7 @@ function App() {
     (document.activeElement as HTMLElement | null)?.blur?.();
     setScreen('home');
   };
-  const onSabotage = useCallback(() => { setSabotaged(true); missionStart.current = performance.now(); showToast('🐈 Le chat a marché sur le clavier !'); }, []);
+  const onSabotage = useCallback(() => { setSabotaged(true); missionStart.current = performance.now(); showToast(t('🐈 Le chat a marché sur le clavier !', '🐈 The cat walked on the keyboard!')); }, []);
 
   // Badges.
   useEffect(() => {
@@ -646,14 +669,14 @@ function App() {
     const done = (c: HTMLCanvasElement) => c.toBlob((b) => { if (!cancelled && b) setBadge({ canvas: c, url: URL.createObjectURL(b) }); }, 'image/png');
     if (screen === 'result' && last && run.kind === 'level') {
       void drawBadge({
-        kicker: `Niveau ${run.level + 1} · Défi clavier Docs`, title: LEVELS[run.level].title, name: name.trim(),
+        kicker: `${t('Niveau', 'Level')} ${run.level + 1} · ${CHALLENGE}`, title: LEVELS[run.level].title, name: name.trim(),
         line: `${starStr(last.stars)}  ${fmt(last.ms)}`, emoji: LEVELS[run.level].emoji,
         stamp: stampOf(speedOf(last.ms, LEVELS[run.level].par * 1000, last.clicks)),
       }).then(done);
     }
     if (screen === 'result' && last && run.kind === 'random') {
       void drawBadge({
-        kicker: 'Défi aléatoire · Docs', title: last.log.map(square).join(''), name: name.trim(),
+        kicker: `${RANDOM} · Docs`, title: last.log.map(square).join(''), name: name.trim(),
         line: fmt(last.ms), emoji: '🎲',
         stamp: stampOf(speedOf(last.ms, parMs, last.clicks)),
       }).then(done);
@@ -661,7 +684,7 @@ function App() {
     if (screen === 'final') {
       const tier = TIERS.find((t) => totalStars >= t.min)!;
       void drawBadge({
-        kicker: `Défi clavier Docs · ${LEVELS.length} niveaux`, title: tier.name, name: name.trim(),
+        kicker: `${CHALLENGE} · ${LEVELS.length} ${t('niveaux', 'levels')}`, title: tier.name, name: name.trim(),
         line: `${totalStars}/${TOTAL_STARS} ★`, emoji: tier.emoji,
         stamp: stampOf(speedOf(LEVELS.reduce((t, _, i) => t + (resultOf(results, i)?.ms || 0), 0), LEVELS.reduce((t, lv) => t + lv.par * 1000, 0), LEVELS.reduce((t, _, i) => t + (resultOf(results, i)?.clicks || 0), 0))),
       }).then(done);
@@ -707,38 +730,49 @@ function App() {
   // After a level: the next one in its track, else the first unfinished level.
   const after = (i: number) => (LEVELS[i + 1]?.track === LEVELS[i].track ? i + 1 : nextUnfinished >= 0 && nextUnfinished !== i ? nextUnfinished : -1);
 
-  const defiText = defi && `🔥 ${defi.name} vous défie ${
-    defi.level === 'tout' ? `sur les ${LEVELS.length} niveaux : ${defi.secs} étoiles`
-      : `au niveau ${+defi.level + 1} : ${fmtShort(defi.secs * 1000)}`}. À vous de jouer.`;
+  const defiText = defi && (defi.level === 'tout'
+    ? t(`🔥 ${defi.name} vous défie sur les ${LEVELS.length} niveaux : ${defi.secs} étoiles. À vous de jouer.`,
+      `🔥 ${defi.name} challenges you on all ${LEVELS.length} levels: ${defi.secs} stars. Your turn.`)
+    : t(`🔥 ${defi.name} vous défie au niveau ${+defi.level + 1} : ${fmtShort(defi.secs * 1000)}. À vous de jouer.`,
+      `🔥 ${defi.name} challenges you on level ${+defi.level + 1}: ${fmtShort(defi.secs * 1000)}. Your turn.`));
   const vsDefi = (ms: number) => {
     if (!defi) return null;
     const mine = Math.round(ms / 1000);
-    return mine < defi.secs ? `Vous battez ${defi.name} de ${defi.secs - mine} s. 🏆` : mine === defi.secs ? `Égalité parfaite avec ${defi.name}.` : `${defi.name} garde son titre, de ${mine - defi.secs} s. Revanche ?`;
+    return mine < defi.secs ? t(`Vous battez ${defi.name} de ${defi.secs - mine} s. 🏆`, `You beat ${defi.name} by ${defi.secs - mine} s. 🏆`)
+      : mine === defi.secs ? t(`Égalité parfaite avec ${defi.name}.`, `A perfect tie with ${defi.name}.`)
+        : t(`${defi.name} garde son titre, de ${mine - defi.secs} s. Revanche ?`, `${defi.name} keeps the title, by ${mine - defi.secs} s. Rematch?`);
   };
 
   const resultShare = () => {
     if (!last) return '';
     if (run.kind === 'random') {
-      return `Défi aléatoire · La souris, c’est de la lave\n${last.log.map(square).join('')} ${fmtShort(last.ms)}\nÀ vous : ${baseUrl()}`;
+      return `${RANDOM} · ${GAME_NAME}\n${last.log.map(square).join('')} ${fmtShort(last.ms)}\n${t('À vous :', 'Your turn:')} ${baseUrl()}`;
     }
-    return `Niveau ${run.level + 1} « ${LEVELS[run.level].title} » du défi « La souris, c’est de la lave » : ${starEmoji(last.stars)} en ${fmtShort(last.ms)}${last.clicks ? ` avec ${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris 🔥` : ' sans toucher la souris 🐭🚫'}.\nFaites mieux : ${baseUrl()}#defi-${slug(name)}-${LEVELS[run.level].id}-${Math.round(last.ms / 1000)}`;
+    const link = `${baseUrl()}#defi-${slug(name)}-${LEVELS[run.level].id}-${Math.round(last.ms / 1000)}`;
+    return t(
+      `Niveau ${run.level + 1} « ${LEVELS[run.level].title} » du défi « ${GAME_NAME} » : ${starEmoji(last.stars)} en ${fmtShort(last.ms)}${last.clicks ? ` avec ${clicksText(last.clicks)} 🔥` : ' sans toucher la souris 🐭🚫'}.\nFaites mieux : ${link}`,
+      `Level ${run.level + 1} “${LEVELS[run.level].title}” of the “${GAME_NAME}” challenge: ${starEmoji(last.stars)} in ${fmtShort(last.ms)}${last.clicks ? ` with ${clicksText(last.clicks)} 🔥` : ' without touching the mouse 🐭🚫'}.\nBeat that: ${link}`,
+    );
   };
 
   const leaderboardBody = (
     <>
-      <p className="small">Ouvert à tous. Les plus rapides sur les {LEVELS.length} niveaux recevront des stickers et une surprise 🎁 (lots réservés aux agents publics français, vérifiés par l’e-mail professionnel). Rang : niveaux terminés, puis temps total de vos meilleurs temps.</p>
-      {!profile && <p className="small">Vos scores restent dans ce navigateur tant que vous ne rejoignez pas le classement.</p>}
+      <p className="small">{t(
+        `Ouvert à tous. Les plus rapides sur les ${LEVELS.length} niveaux recevront des stickers et une surprise 🎁 (lots réservés aux agents publics français, vérifiés par l’e-mail professionnel). Rang : niveaux terminés, puis temps total de vos meilleurs temps.`,
+        `Open to everyone. The fastest players on all ${LEVELS.length} levels will receive stickers and a surprise 🎁 (prizes reserved for French public servants, checked by their work email). Rank: levels finished, then the total of your best times.`,
+      )}</p>
+      {!profile && <p className="small">{SCORES_LOCAL}</p>}
       <Board {...board} total={LEVELS.length} />
       {joinOpen ? (
-        <JoinForm initial={profile || undefined} submitLabel={profile ? 'Enregistrer' : 'Rejoindre le classement'} cancelLabel="Annuler" onSubmit={onJoin} onCancel={() => setJoinOpen(false)} />
+        <JoinForm initial={profile || undefined} submitLabel={profile ? t('Enregistrer', 'Save') : JOIN} cancelLabel={t('Annuler', 'Cancel')} onSubmit={onJoin} onCancel={() => setJoinOpen(false)} />
       ) : (
         <div className="row">
           {profile ? (
             <>
-              <button className="btn ghost" type="button" onClick={() => setJoinOpen(true)}>Modifier mon pseudo ou mon e-mail</button>
-              <button className="btn ghost" type="button" onClick={onLeave}>Quitter le classement</button>
+              <button className="btn ghost" type="button" onClick={() => setJoinOpen(true)}>{t('Modifier mon pseudo ou mon e-mail', 'Change my nickname or email')}</button>
+              <button className="btn ghost" type="button" onClick={onLeave}>{t('Quitter le classement', 'Leave the leaderboard')}</button>
             </>
-          ) : <button className="btn ghost" type="button" onClick={() => setJoinOpen(true)}>Rejoindre le classement</button>}
+          ) : <button className="btn ghost" type="button" onClick={() => setJoinOpen(true)}>{JOIN}</button>}
         </div>
       )}
     </>
@@ -753,7 +787,7 @@ function App() {
 
       <header className="hud">
         <div className="hud-start">
-          <a className="brand" href="#" title="Retour à l’accueil" onClick={(e) => { e.preventDefault(); quit(); }}><img className="brand-logo" src={docsLogo} alt="Docs" />Défi clavier<span className="brand-icon" aria-hidden="true">⌨️</span></a>
+          <a className="brand" href="#" title={t('Retour à l’accueil', 'Back to the home page')} onClick={(e) => { e.preventDefault(); quit(); }}><img className="brand-logo" src={docsLogo} alt="Docs" />{t('Défi clavier', 'Keyboard challenge')}<span className="brand-icon" aria-hidden="true">⌨️</span></a>
         </div>
         {(screen === 'play' || screen === 'result') && (
           <>
@@ -761,19 +795,21 @@ function App() {
               {missions.map((_, i) => <i key={i} className={i < mi || (won && i === mi) || screen === 'result' ? 'done' : i === mi ? 'now' : ''} />)}
             </div>
             <div className="stats">
-              <span className={`burns${clicks ? ' hot' : ''}`} title="Clics de souris"><span aria-hidden="true">🖱️ </span>{clicks}<span className="sr-only"> clic{clicks > 1 ? 's' : ''} de souris</span></span>
-              <span className="timer" ref={timerEl}>{last && screen === 'result' ? fmt(last.ms) : '0:00,0'}</span>
+              <span className={`burns${clicks ? ' hot' : ''}`} title={t('Clics de souris', 'Mouse clicks')}><span aria-hidden="true">🖱️ </span>{clicks}<span className="sr-only"> {clicksText(clicks).replace(/^\d+ /, '')}</span></span>
+              <span className="timer" ref={timerEl}>{last && screen === 'result' ? fmt(last.ms) : fmt(0)}</span>
             </div>
           </>
         )}
         <div className="hud-end">
           {screen !== 'play' && screen !== 'countdown' && (
             <nav className="hud-links" aria-label="Menu">
-              {ONLINE && <a className="about-link" href="#classement" onClick={(e) => { e.preventDefault(); openBoard(); }}><span aria-hidden="true">🏆 </span>Classement</a>}
-              <a className="about-link" href="#a-propos" onClick={(e) => { e.preventDefault(); track('about_opened'); setAbout(true); }}>À propos</a>
+              {ONLINE && <a className="about-link" href="#classement" onClick={(e) => { e.preventDefault(); openBoard(); }}><span aria-hidden="true">🏆 </span>{LEADERBOARD}</a>}
+              <a className="about-link" href="#a-propos" onClick={(e) => { e.preventDefault(); track('about_opened'); setAbout(true); }}>{t('À propos', 'About')}</a>
+              {/* Named in its own language, so whoever needs it can read it. */}
+              <a className="about-link" href={`?lang=${t('en', 'fr')}`} lang={t('en', 'fr')} hrefLang={t('en', 'fr')} onClick={(e) => { e.preventDefault(); track('language_switched', { to: t('en', 'fr') }); switchLang(t('en', 'fr')); }}>{t('English', 'Français')}</a>
             </nav>
           )}
-          {screen !== 'home' && <button type="button" className="quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>}
+          {screen !== 'home' && <button type="button" className="quit" onClick={quit} title={QUIT_TITLE} aria-label={QUIT_LABEL}>✕</button>}
         </div>
       </header>
 
@@ -781,53 +817,59 @@ function App() {
         <main className="home">
           <div className="home-top">
           <section className="hero">
-            <h1 className="title-xl">La souris <span className="title-emoji" aria-hidden="true">🖱️</span>,<br />c’est de la <em>lave</em> <span className="title-emoji" aria-hidden="true">🌋</span><em>.</em></h1>
-            <p className="lead">Apprenez les raccourcis clavier de Docs en terminant chaque niveau sans l’aide de la souris. Chaque clic vous coûte 5 secondes ! Ninjas du clavier ? Inscrivez-vous au classement des plus rapides ! 🏆</p>
+            {t(
+              <h1 className="title-xl">La souris <span className="title-emoji" aria-hidden="true">🖱️</span>,<br />c’est de la <em>lave</em> <span className="title-emoji" aria-hidden="true">🌋</span><em>.</em></h1>,
+              <h1 className="title-xl">The mouse <span className="title-emoji" aria-hidden="true">🖱️</span><br />is <em>lava</em> <span className="title-emoji" aria-hidden="true">🌋</span><em>.</em></h1>,
+            )}
+            <p className="lead">{t(
+              'Apprenez les raccourcis clavier de Docs en terminant chaque niveau sans l’aide de la souris. Chaque clic vous coûte 5 secondes ! Ninjas du clavier ? Inscrivez-vous au classement des plus rapides ! 🏆',
+              'Learn the keyboard shortcuts of Docs by finishing each level without the help of the mouse. Every click costs you 5 seconds! Keyboard ninja? Join the leaderboard of the fastest players! 🏆',
+            )}</p>
             {defiText && <div className="defi">{defiText}</div>}
             <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start({ kind: 'level', level: startLevel }); }} noValidate>
               <div className="row">
-                <button className="btn" type="submit" autoFocus>{allDone && !defi ? 'Voir mon badge final' : startLevel === 0 && !resultOf(results, 0) ? 'Commencer au niveau 1' : `Continuer au niveau ${startLevel + 1}`} <kbd>Entrée</kbd></button>
+                <button className="btn" type="submit" autoFocus>{allDone && !defi ? FINAL_BADGE : startLevel === 0 && !resultOf(results, 0) ? t('Commencer au niveau 1', 'Start at level 1') : t(`Continuer au niveau ${startLevel + 1}`, `Continue at level ${startLevel + 1}`)} <kbd>{LABEL.Enter}</kbd></button>
               </div>
             </form>
-            <p className="small coarse-note">Ce défi se joue avec un clavier physique : branchez-en un ou revenez sur ordinateur.</p>
+            <p className="small coarse-note">{t('Ce défi se joue avec un clavier physique : branchez-en un ou revenez sur ordinateur.', 'This challenge needs a physical keyboard: plug one in or come back on a computer.')}</p>
           </section>
           <p className="hero-stars">
             <span className="hero-stars-n">{totalStars}<span className="hero-stars-of"> / {TOTAL_STARS}</span><span className="hero-stars-icon" aria-hidden="true">★</span></span>
-            <span className="hero-stars-label">étoiles gagnées</span>
+            <span className="hero-stars-label">{t('étoiles gagnées', 'stars earned')}</span>
           </p>
           </div>
 
           <button type="button" className="daily" onClick={() => start({ kind: 'random' })}>
             <span className="daily-main">
-              <span className="lvl-n">Défi aléatoire<kbd>A</kbd></span>
-              <span className="lvl-t">Une mission tirée au sort dans chaque niveau, nouvelles à chaque partie</span>
-              <span className="lvl-s">Plus faciles sur les niveaux que vous n’avez pas encore joués, plus corsées sur ceux que vous maîtrisez.</span>
+              <span className="lvl-n">{RANDOM}<kbd>A</kbd></span>
+              <span className="lvl-t">{t('Une mission tirée au sort dans chaque niveau, nouvelles à chaque partie', 'One mission drawn at random from each level, new ones every game')}</span>
+              <span className="lvl-s">{t('Plus faciles sur les niveaux que vous n’avez pas encore joués, plus corsées sur ceux que vous maîtrisez.', 'Easier on the levels you have not played yet, tougher on the ones you have mastered.')}</span>
             </span>
             <span className="daily-side">
-              {randomBest ? (<><span className="grid" role="img" aria-label={squaresLabel(randomBest.grid)}>{randomBest.grid}</span><span className="lvl-r">Record : {fmt(randomBest.ms)}</span></>) : <span className="grid dim" aria-hidden="true">⬜⬜⬜⬜⬜⬜⬜</span>}
+              {randomBest ? (<><span className="grid" role="img" aria-label={squaresLabel(randomBest.grid)}>{randomBest.grid}</span><span className="lvl-r">{t('Record :', 'Best:')} {fmt(randomBest.ms)}</span></>) : <span className="grid dim" aria-hidden="true">⬜⬜⬜⬜⬜⬜⬜</span>}
             </span>
           </button>
 
-          {TRACKS.map((t) => {
-            const lvls = trackLevels(t.id);
+          {TRACKS.map((tr) => {
+            const lvls = trackLevels(tr.id);
             return (
-              <section className="track" key={t.id} aria-labelledby={`track-${t.id}`}>
+              <section className="track" key={tr.id} aria-labelledby={`track-${tr.id}`}>
                 <div className="track-head">
-                  <h2 id={`track-${t.id}`}>{t.title}</h2>
-                  <span className="stars-total">{starsIn(lvls.map(([, i]) => i))} / {lvls.length * 3} <span aria-hidden="true">★</span><span className="sr-only">étoiles</span></span>
+                  <h2 id={`track-${tr.id}`}>{tr.title}</h2>
+                  <span className="stars-total">{starsIn(lvls.map(([, i]) => i))} / {lvls.length * 3} <span aria-hidden="true">★</span><span className="sr-only">{STARS}</span></span>
                 </div>
-                <p className="small">{t.lead}</p>
+                <p className="small">{tr.lead}</p>
                 <div className="levels">
                   {lvls.map(([lv, i]) => {
                     const r = resultOf(results, i);
                     const open = isUnlocked(results, i) || (defi && defi.level === i);
                     return (
                       <button key={lv.id} type="button" className={`level${r ? ' cleared' : ''}${open ? '' : ' locked'}`} onClick={() => start({ kind: 'level', level: i })} aria-disabled={!open}>
-                        <span className="lvl-n">Niveau {i + 1}{open ? <kbd>{i + 1}</kbd> : <span aria-hidden="true">🔒</span>}</span>
+                        <span className="lvl-n">{t('Niveau', 'Level')} {i + 1}{open ? <kbd>{i + 1}</kbd> : <span aria-hidden="true">🔒</span>}</span>
                         <span className="lvl-t">{lv.title}</span>
-                        <span className="lvl-s">{open ? lv.skills : `Terminez le niveau ${prevInTrack(i) + 1} pour le débloquer.`}</span>
+                        <span className="lvl-s">{open ? lv.skills : t(`Terminez le niveau ${prevInTrack(i) + 1} pour le débloquer.`, `Finish level ${prevInTrack(i) + 1} to unlock it.`)}</span>
                         <span className="lvl-r">
-                          <span className="stars" role="img" aria-label={`${r?.stars || 0} étoile${(r?.stars || 0) > 1 ? 's' : ''} sur 3`}>{starStr(r?.stars || 0)}</span>
+                          <span className="stars" role="img" aria-label={starsLabel(r?.stars || 0)}>{starStr(r?.stars || 0)}</span>
                           <span>{r ? fmt(r.ms) : `${lv.missions.length} missions`}</span>
                         </span>
                       </button>
@@ -841,22 +883,22 @@ function App() {
           {ONLINE && (
             <section className="track leaderboard" aria-labelledby="lb-title">
               <div className="track-head">
-                <h2 id="lb-title">Classement</h2>
-                {profile && <span className="stars-total">Vous : {profile.nom}</span>}
+                <h2 id="lb-title">{LEADERBOARD}</h2>
+                {profile && <span className="stars-total">{t('Vous :', 'You:')} {profile.nom}</span>}
               </div>
               {leaderboardBody}
             </section>
           )}
 
           <section className="howto">
-            <p className="eyebrow">Comment ça marche</p>
+            <p className="eyebrow">{t('Comment ça marche', 'How it works')}</p>
             <ul className="rules">
-              <li><b aria-hidden="true">★ ★ ★</b>Une étoile pour finir le niveau, une sans clic de souris, une sous le temps de référence.</li>
-              <li><b aria-hidden="true">🟩 🟨 🟥</b>Défi aléatoire : vert sans aide, jaune avec l’indice, rouge avec la souris.</li>
-              <li><b aria-hidden="true">🔒</b>Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.</li>
+              <li><b aria-hidden="true">★ ★ ★</b>{t('Une étoile pour finir le niveau, une sans clic de souris, une sous le temps de référence.', 'One star for finishing the level, one for no mouse click, one for beating the reference time.')}</li>
+              <li><b aria-hidden="true">🟩 🟨 🟥</b>{t('Défi aléatoire : vert sans aide, jaune avec l’indice, rouge avec la souris.', 'Random challenge: green with no help, yellow with the hint, red with the mouse.')}</li>
+              <li><b aria-hidden="true">🔒</b>{t('Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.', 'In each track, a level unlocks the next one. Both tracks are open from the start, and a challenge link opens its level directly.')}</li>
             </ul>
-            {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>Voir mon badge final</button>}
-            <p className="small">Éditeur BlockNote 0.57, celui de Docs. {profile ? 'Vos meilleurs temps sont envoyés au classement.' : 'Vos scores restent dans ce navigateur tant que vous ne rejoignez pas le classement.'}{' '}<a href={LIST_URL} target="_blank" rel="noopener">La liste complète des raccourcis</a></p>
+            {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>{FINAL_BADGE}</button>}
+            <p className="small">{t('Éditeur BlockNote 0.57, celui de Docs.', 'The BlockNote 0.57 editor, the one in Docs.')} {profile ? t('Vos meilleurs temps sont envoyés au classement.', 'Your best times are sent to the leaderboard.') : SCORES_LOCAL}{' '}<a href={LIST_URL} target="_blank" rel="noopener">{t('La liste complète des raccourcis', 'The full list of shortcuts')}</a>{LANG === 'en' && ' (in French)'}</p>
           </section>
         </main>
       )}
@@ -864,16 +906,16 @@ function App() {
       {(screen === 'play' || screen === 'countdown' || screen === 'result') && (
         <main className="board">
           <section className="col-center">
-            <div className={`mission${won ? ' win' : ''}`} aria-live="polite">
+            <div className={`mission${won ? ' win' : ''}`} aria-live="polite" data-mission={missionId}>
               <span className="eyebrow">{runTitle} · Mission {mi + 1} / {missions.length}</span>
               <p className="mission-text">{M ? (typeof M.text === 'function' ? M.text({ sabotaged }) : M.text) : ''}</p>
-              <div className="hint" ref={hintEl}><span className="hint-label">Indice</span>{M && <Keys opts={M.hint()} />}</div>
+              <div className="hint" ref={hintEl}><span className="hint-label">{t('Indice', 'Hint')}</span>{M && <Keys opts={M.hint()} />}</div>
               <SquareLegend />
-              {won && <span className="sr-only">Mission réussie.</span>}
+              {won && <span className="sr-only">{t('Mission réussie.', 'Mission complete.')}</span>}
             </div>
             <div className={`sheet${shake ? ' shake' : ''}`}>
               <div className="chrome">
-                <span className="crumbs">Mes documents › Compte rendu du comité</span>
+                <span className="crumbs">{t('Mes documents › Compte rendu du comité', 'My documents › Committee minutes')}</span>
               </div>
               {screen === 'play' && M && (
                 <MissionEditor key={`${run.kind}-${level}-${mi}`} mission={M} me={name.trim()} onDone={onDone} onSabotage={onSabotage} />
@@ -889,37 +931,37 @@ function App() {
       {screen === 'result' && last && (
         <div className="overlay">
           <div className="card wide" role="dialog" aria-modal="true" aria-labelledby="result-title">
-            <button type="button" className="quit card-quit" onClick={quit} title="Quitter (Échap)" aria-label="Quitter et revenir à l’accueil">✕</button>
-            <span className="eyebrow" id="result-title">{run.kind === 'level' ? `Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}` : 'Défi aléatoire'}</span>
+            <button type="button" className="quit card-quit" onClick={quit} title={QUIT_TITLE} aria-label={QUIT_LABEL}>✕</button>
+            <span className="eyebrow" id="result-title">{run.kind === 'level' ? t(`Niveau ${run.level + 1} terminé · ${LEVELS[run.level].title}`, `Level ${run.level + 1} complete · ${LEVELS[run.level].title}`) : RANDOM}</span>
             <div className="end-grid">
-              <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge : ${runTitle}`} /> : <div className="badge-img ph-badge" />}</div>
+              <div>{badge ? <img className="badge-img" src={badge.url} alt={t(`Badge : ${runTitle}`, `Badge: ${runTitle}`)} /> : <div className="badge-img ph-badge" />}</div>
               <div className="result">
                 {run.kind === 'level'
-                  ? <span className="big-stars" role="img" aria-label={`${last.stars} étoile${last.stars > 1 ? 's' : ''} sur 3`}>{starStr(last.stars)}</span>
-                  : <span className="big-grid" role="img" aria-label={`Missions : ${squaresLabel(last.log.map(square).join(''))}`}>{last.log.map(square).join('')}</span>}
+                  ? <span className="big-stars" role="img" aria-label={starsLabel(last.stars)}>{starStr(last.stars)}</span>
+                  : <span className="big-grid" role="img" aria-label={`Missions${t(' :', ':')} ${squaresLabel(last.log.map(square).join(''))}`}>{last.log.map(square).join('')}</span>}
                 <span className="big-time">{fmt(last.ms)}</span>
                 <span className="speed">{speedOf(last.ms, parMs, last.clicks).emoji} {speedOf(last.ms, parMs, last.clicks).line}</span>
                 <p className="small">
-                  {last.clicks ? `${last.clicks} clic${last.clicks > 1 ? 's' : ''} de souris (+${last.clicks * 5} s).` : 'Aucun clic de souris.'}{' '}
-                  {run.kind === 'level'
-                    ? <>Temps de référence : {fmtShort(parMs)}.{last.best ? ' Nouveau record personnel.' : ''}</>
-                    : <>Temps de référence : {fmtShort(parMs)}. {last.best ? 'Nouveau record personnel.' : `Votre record : ${randomBest ? fmt(randomBest.ms) : ''}.`}</>}
+                  {last.clicks ? `${clicksText(last.clicks)} (+${last.clicks * 5} s).` : t('Aucun clic de souris.', 'No mouse click.')}{' '}
+                  {t('Temps de référence :', 'Reference time:')} {fmtShort(parMs)}.{' '}
+                  {last.best ? t('Nouveau record personnel.', 'New personal best.')
+                    : run.kind === 'random' && randomBest ? t(`Votre record : ${fmt(randomBest.ms)}.`, `Your best: ${fmt(randomBest.ms)}.`) : ''}
                 </p>
                 {defi && ((run.kind === 'level' && defi.level === run.level)) && <p className="small">{vsDefi(last.ms)}</p>}
                 <CopyBadge badge={badge?.canvas || null} />
               </div>
             </div>
             <div className="row">
-              {run.kind === 'level' && after(run.level) >= 0 && <button className="btn" type="button" autoFocus onClick={() => start({ kind: 'level', level: after(run.level) })}>Niveau {after(run.level) + 1} : {LEVELS[after(run.level)].title} <kbd>Entrée</kbd></button>}
-              {run.kind === 'level' && after(run.level) < 0 && allDone && <button className="btn" type="button" autoFocus onClick={() => setScreen('final')}>Voir mon badge final <kbd>Entrée</kbd></button>}
-              {run.kind === 'random' && <button className="btn" type="button" autoFocus onClick={() => setScreen('home')}>Retour aux niveaux <kbd>Entrée</kbd></button>}
+              {run.kind === 'level' && after(run.level) >= 0 && <button className="btn" type="button" autoFocus onClick={() => start({ kind: 'level', level: after(run.level) })}>{t('Niveau', 'Level')} {after(run.level) + 1}{t(' :', ':')} {LEVELS[after(run.level)].title} <kbd>{LABEL.Enter}</kbd></button>}
+              {run.kind === 'level' && after(run.level) < 0 && allDone && <button className="btn" type="button" autoFocus onClick={() => setScreen('final')}>{FINAL_BADGE} <kbd>{LABEL.Enter}</kbd></button>}
+              {run.kind === 'random' && <button className="btn" type="button" autoFocus onClick={() => setScreen('home')}>{t('Retour aux niveaux', 'Back to the levels')} <kbd>{LABEL.Enter}</kbd></button>}
               {/* Focus lands on the first action, Rejouer when there is no next step. */}
-              <button className="btn ghost" type="button" autoFocus={run.kind === 'level' && after(run.level) < 0 && !allDone} onClick={() => start(run)}>Rejouer <kbd>R</kbd></button>
-              {run.kind === 'level' && <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>}
+              <button className="btn ghost" type="button" autoFocus={run.kind === 'level' && after(run.level) < 0 && !allDone} onClick={() => start(run)}>{t('Rejouer', 'Play again')} <kbd>R</kbd></button>
+              {run.kind === 'level' && <button className="btn ghost" type="button" onClick={() => setScreen('home')}>{ALL_LEVELS} <kbd>{LABEL.Escape}</kbd></button>}
             </div>
             <ShareText text={resultShare()} />
             <div className="card-section">
-              <p className="eyebrow">Les raccourcis de la partie</p>
+              <p className="eyebrow">{t('Les raccourcis de la partie', 'The shortcuts of this game')}</p>
               <ul className="recap">
                 {missions.map((m, i) => (
                   <li key={i}><span>{run.kind === 'random' && last.log[i] ? `${square(last.log[i])} ` : ''}{missionLabel(m)}</span><Keys opts={[m.hint()[0]]} /></li>
@@ -946,23 +988,26 @@ function App() {
         return (
           <main className="home">
             <section className="card wide final">
-              <span className="eyebrow">Les {LEVELS.length} niveaux sont terminés</span>
+              <span className="eyebrow">{t(`Les ${LEVELS.length} niveaux sont terminés`, `All ${LEVELS.length} levels complete`)}</span>
               <div className="end-grid">
-                <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge ${tier.name}`} /> : <div className="badge-img ph-badge" />}</div>
+                <div>{badge ? <img className="badge-img" src={badge.url} alt={`Badge${t(' ', ': ')}${tier.name}`} /> : <div className="badge-img ph-badge" />}</div>
                 <div className="result">
                   <span className="tier">{tier.emoji} {tier.name}</span>
-                  <span className="big-time">{totalStars} / {TOTAL_STARS} <span aria-hidden="true">★</span><span className="sr-only">étoiles</span></span>
+                  <span className="big-time">{totalStars} / {TOTAL_STARS} <span aria-hidden="true">★</span><span className="sr-only">{STARS}</span></span>
                   <p className="small">{tier.line}</p>
-                  {defi && defi.level === 'tout' && <p className="small">{totalStars > defi.secs ? `Vous battez ${defi.name}. 🏆` : totalStars === defi.secs ? `Égalité avec ${defi.name}.` : `${defi.name} garde son titre. Allez chercher des étoiles !`}</p>}
+                  {defi && defi.level === 'tout' && <p className="small">{totalStars > defi.secs ? t(`Vous battez ${defi.name}. 🏆`, `You beat ${defi.name}. 🏆`) : totalStars === defi.secs ? t(`Égalité avec ${defi.name}.`, `A tie with ${defi.name}.`) : t(`${defi.name} garde son titre. Allez chercher des étoiles !`, `${defi.name} keeps the title. Go get some stars!`)}</p>}
                   <CopyBadge badge={badge?.canvas || null} />
                 </div>
               </div>
-              <ShareText text={`J’ai fini les ${LEVELS.length} niveaux du défi « La souris, c’est de la lave » avec ${totalStars}/${TOTAL_STARS} ⭐. Badge : ${tier.emoji} ${tier.name}.\nÀ vous : ${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />
+              <ShareText text={t(
+                `J’ai fini les ${LEVELS.length} niveaux du défi « ${GAME_NAME} » avec ${totalStars}/${TOTAL_STARS} ⭐. Badge : ${tier.emoji} ${tier.name}.\nÀ vous : `,
+                `I finished all ${LEVELS.length} levels of the “${GAME_NAME}” challenge with ${totalStars}/${TOTAL_STARS} ⭐. Badge: ${tier.emoji} ${tier.name}.\nYour turn: `,
+              ) + `${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />
               <ul className="recap card-section">
-                {LEVELS.map((lv, i) => <li key={lv.id}><span>Niveau {i + 1} · {lv.title}</span><span><StarsImg n={resultOf(results, i)?.stars || 0} /> {resultOf(results, i) ? fmt(resultOf(results, i).ms) : ''}</span></li>)}
+                {LEVELS.map((lv, i) => <li key={lv.id}><span>{t('Niveau', 'Level')} {i + 1} · {lv.title}</span><span><StarsImg n={resultOf(results, i)?.stars || 0} /> {resultOf(results, i) ? fmt(resultOf(results, i).ms) : ''}</span></li>)}
               </ul>
               <div className="row">
-                <button className="btn ghost" type="button" onClick={() => setScreen('home')}>Tous les niveaux <kbd>Échap</kbd></button>
+                <button className="btn ghost" type="button" onClick={() => setScreen('home')}>{ALL_LEVELS} <kbd>{LABEL.Escape}</kbd></button>
               </div>
             </section>
           </main>

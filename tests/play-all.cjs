@@ -1,9 +1,11 @@
-// Plays every level and the random challenge with the keyboard only.
-// Usage: node tests/play-all.cjs out/test.html
+// Plays every level and the random challenge with the keyboard only, in French
+// or in English (the browser's language picks the game's).
+// Usage: node tests/play-all.cjs out/test.html [fr|en]
 const { chromium } = require('playwright');
+const EN = process.argv[3] === 'en';
 let failed = false;
 (async () => {
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await ctx.newPage();
+  const b = await chromium.launch(); const ctx = await b.newContext({ locale: EN ? 'en-US' : 'fr-FR', viewport: { width: 1280, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push('pageerror: ' + e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 160)));
   await p.goto('file://' + require('path').resolve(process.argv[2])); await p.waitForTimeout(700);
   const K = p.keyboard, w = (ms = 650) => p.waitForTimeout(ms);
@@ -12,55 +14,51 @@ let failed = false;
   await K.press('2'); await w(400);
   console.log('press 2 while locked → toast:', await p.textContent('.toast').catch(() => 'none'), '| screen still home:', await p.isVisible('.levels'));
   const text = () => p.textContent('.mission-text');
+  const mission = () => p.getAttribute('.mission', 'data-mission');
+  // Solvers by mission id (level id, index in the level), the same in both languages.
   const S = {
-    'Descendez jusqu’à la ligne surlignée.': () => press('ArrowDown', 2),
-    'Allez à la fin de la ligne.': () => press('End'),
-    'Placez le curseur juste avant le mot surligné.': async () => { await press('Control+ArrowRight', 7); await w(200); if ((await text()).includes('avant le mot')) await press('Control+ArrowRight'); },
-    'Remontez tout en haut du document.': () => press('Control+Home'),
-    'Filez tout en bas du document.': () => press('Control+End'),
-    'Sélectionnez le mot surligné.': () => press('Shift+Control+ArrowRight'),
-    'Sélectionnez toute la ligne, du curseur jusqu’au bout.': () => press('Shift+End'),
-    'Sélectionnez les trois mots surlignés.': () => press('Shift+Control+ArrowRight', 3),
-    'Sélectionnez du curseur jusqu’au début de la ligne.': () => press('Shift+Home'),
-    'Sélectionnez les deux lignes surlignées, et seulement elles.': async () => { await press('Shift+ArrowDown'); await press('Shift+End'); },
-    'Sélectionnez tout le paragraphe du milieu.': () => press('Control+a'),
-    'Sélectionnez tout le document.': () => press('Control+a', 2),
-    'Mettez le mot surligné en gras.': async () => { await press('Shift+Control+ArrowRight'); await press('Control+b'); },
-    'Mettez le mot surligné en italique.': async () => { await press('Shift+Control+ArrowRight'); await press('Control+i'); },
-    'Soulignez le mot surligné.': async () => { await press('Shift+Control+ArrowRight'); await press('Control+u'); },
-    'Retirez le gras du mot surligné.': async () => { await press('Shift+Control+ArrowRight'); await press('Control+b'); },
-    'Effacez le mot surligné, juste avant le curseur, d’un seul coup.': () => press('Control+Backspace'),
-    'Oups, « validé » vient d’être annulé. Rétablissez-le.': () => press('Control+y'),
-    'Barrez le mot surligné.': async () => { await press('Shift+Control+ArrowRight'); await press('Control+Shift+s'); },
-    'Formatez la commande surlignée en code.': async () => { await press('Shift+Control+ArrowRight', 2); await press('Control+e'); },
-    'Transformez la ligne en titre 1.': () => K.type('# '),
-    'Transformez la ligne en titre 2.': () => K.type('## '),
-    'Transformez la ligne en liste à puces.': () => press('Control+Shift+Digit8'),
-    'Transformez la ligne en liste numérotée.': () => K.type('1. '),
-    'Transformez la ligne en case à cocher.': () => press('Control+Shift+Digit9'),
-    'Rangez « Deux développeuses » sous « Recrutements ».': () => press('Tab'),
-    'Descendez « Questions diverses » tout en bas.': () => press('Control+Shift+ArrowDown', 3),
-    'Remontez « Ordre du jour » tout en haut.': () => press('Control+Shift+ArrowUp', 2),
-    'Attendez… quelque chose se prépare.': async () => { await w(1700); await press('Control+z'); },
-    'Coupez la ligne surlignée et collez-la sur une nouvelle ligne tout en bas.': async () => { await press('Shift+End'); await press('Control+x'); await press('Control+End'); await press('Enter'); await press('Control+v'); },
-    'Sur la ligne vide, insérez une citation avec le menu /.': async () => { await K.type('/citation'); await w(400); await press('Enter'); },
-    'Ajoutez l’émoji 🎉 à la fin de la phrase.': async () => { await K.type(':tada'); await w(900); await press('Enter'); },
-    'Sur la ligne vide, insérez un tableau.': async () => { await K.type('/tableau'); await w(400); await press('Enter'); },
-    'Sur la ligne vide, insérez un bloc de code.': () => K.type('``` '),
-    'Commentez « 12 000 € » : sélectionnez-le, cliquez sur 💬 (clic offert), écrivez, publiez.': async () => {
-      await press('Shift+Control+ArrowRight', 3); await w(500); await p.click('[aria-label="Ajouter un commentaire"]'); await w(500); await K.type('À confirmer'); await press('Control+Enter'); },
-    'Ouvrez le fil de Camille (clic offert), puis répondez et publiez sans la souris.': async () => {
-      await p.click('.bn-thread-mark'); await w(500);
-      for (let i = 0; i < 4; i++) { await press('Tab'); const ok = await p.evaluate(() => { const a = document.activeElement; return !!a?.closest('.bn-thread') && a.getAttribute('contenteditable') === 'true' && !a.textContent.includes('confirme'); }); if (ok) { console.log('     reply box reached after', i + 1, 'Tab'); break; } }
-      await K.type('Oui, confirmé'); await press('Control+Enter'); },
+    'p1-0': () => press('ArrowDown', 2),
+    'p1-1': () => press('End'),
+    'p1-2': async () => { for (let i = 0; i < 10 && (await mission()) === 'p1-2'; i++) await press('Control+ArrowRight'); },
+    'p1-3': () => press('Control+Home'),
+    'p1-4': () => press('Control+End'),
+    'p2-0': () => press('Shift+Control+ArrowRight'),
+    'p2-1': () => press('Shift+Control+ArrowRight', 3),
+    'p2-2': () => press('Shift+End'),
+    'p2-3': () => press('Shift+Home'),
+    'p2-4': async () => { await press('Shift+ArrowDown'); await press('Shift+End'); },
+    'p3-0': async () => { await press('Shift+Control+ArrowRight'); await press('Control+b'); },
+    'p3-1': async () => { await press('Shift+Control+ArrowRight'); await press('Control+i'); },
+    'p3-2': async () => { await press('Shift+Control+ArrowRight'); await press('Control+u'); },
+    'p3-3': async () => { await press('Shift+Control+ArrowRight'); await press('Control+b'); },
+    'p4-0': () => press('Control+Backspace'),
+    'p4-1': async () => { await w(1700); await press('Control+z'); },
+    'p4-2': () => press('Control+y'),
+    'p4-3': async () => { await press('Shift+End'); await press('Control+x'); await press('Control+End'); await press('Enter'); await press('Control+v'); },
+    'd1-0': () => K.type('# '),
+    'd1-1': () => K.type('## '),
+    'd1-2': () => press('Control+Shift+Digit8'),
+    'd1-3': () => K.type('1. '),
+    'd1-4': () => press('Control+Shift+Digit9'),
+    'd1-5': () => press('Tab'),
+    'd2-0': () => press('Control+a'),
+    'd2-1': () => press('Control+a', 2),
+    'd2-2': () => press('Control+Shift+ArrowDown', 3),
+    'd2-3': () => press('Control+Shift+ArrowUp', 2),
+    'd3-0': async () => { await press('Shift+Control+ArrowRight'); await press('Control+Shift+s'); },
+    'd3-1': async () => { await press('Shift+Control+ArrowRight', 2); await press('Control+e'); },
+    'd3-2': async () => { await K.type(EN ? '/quote' : '/citation'); await w(400); await press('Enter'); },
+    'd3-3': async () => { await K.type(':tada'); await w(900); await press('Enter'); },
+    'd3-4': async () => { await K.type(EN ? '/table' : '/tableau'); await w(400); await press('Enter'); },
+    'd3-5': () => K.type('``` '),
   };
   const playRun = async (label) => {
     for (let guard = 0; guard < 12; guard++) {
       if (await p.isVisible('.overlay .card')) break;
-      const t = (await text()).trim();
-      const f = S[t]; if (!f) { console.log('   NO SOLVER for', t); failed = true; break; }
+      const id = await mission(), t = (await text()).trim();
+      const f = S[id]; if (!f) { console.log('   NO SOLVER for', id, t); failed = true; break; }
       await f(); await w();
-      if ((await text()).trim() === t && !(await p.isVisible('.overlay .card'))) { console.log('   STUCK on', t); failed = true; break; }
+      if ((await mission()) === id && (await text()).trim() === t && !(await p.isVisible('.overlay .card'))) { console.log('   STUCK on', id, t); failed = true; break; }
     }
     await w(900);
     const vis = await p.isVisible('.overlay .card'); if (!vis) failed = true;
@@ -69,7 +67,7 @@ let failed = false;
   await K.press('Enter'); await w(2900); // start level 0 from the form? focus not in input → use digit
   if (!(await p.isVisible('.mission-text'))) { await K.press('1'); await w(2900); }
   for (let lv = 1; lv <= 7; lv++) { await playRun('L' + lv); if (lv < 7) { await K.press('Enter'); await w(2900); } }
-  console.log('final button:', await p.isVisible('text=Voir mon badge final'));
+  console.log('lang:', await p.getAttribute('html', 'lang'), '| final button:', await p.isVisible(EN ? 'text=See my final badge' : 'text=Voir mon badge final'));
   await K.press('Enter'); await w(1200);
   console.log('final tier:', await p.textContent('.tier').catch(() => 'none'), await p.textContent('.big-time').catch(() => ''));
   await K.press('Escape'); await w(500);
