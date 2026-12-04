@@ -1,7 +1,5 @@
 # The mouse is lava
 
-[Version française](README.md)
-
 A game to learn the keyboard shortcuts of [Docs](https://github.com/suitenumerique/docs), played in the real Docs editor (BlockNote 0.57, Mantine 9.8, React 19.3.1, French or English dictionary, the same table options and the same `/` menu).
 
 The mouse works, but every click costs 5 seconds. The keyboard is free.
