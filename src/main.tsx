@@ -31,6 +31,7 @@ const SHARE_URL = (window as any).__SHARE_URL__ || '';
 const GAME_NAME = t('La souris, c’est de la lave', 'The mouse is lava');
 const PENALTY_MS = 5000;
 const HINT_DELAY = 4000;
+const DOCS_URL = t('https://docs.numerique.gouv.fr/docs/335e43b5-9e16-4798-a0b4-912e44c7135e/', 'https://github.com/suitenumerique/docs');
 const LIST_URL = 'https://docs.numerique.gouv.fr/docs/f6bd1ef8-68ed-4561-9331-c56f9ce157ee/';
 const LABEL: Record<string, string> = {
   Mod: isMac ? '⌘' : 'Ctrl', Alt: isMac ? '⌥' : 'Alt', Shift: isMac ? '⇧' : t('Maj', 'Shift'),
@@ -38,6 +39,25 @@ const LABEL: Record<string, string> = {
   Escape: t('Échap', 'Esc'),
 };
 const TOTAL_STARS = LEVELS.length * 3;
+// The share messages: what the player just learned, what the game is, and a dare to the colleague.
+const LEARNED: Record<string, string> = {
+  p1: t('à me déplacer dans un document Docs', 'to move around a Docs document'),
+  p2: t('à sélectionner du texte dans Docs', 'to select text in Docs'),
+  p3: t('à mettre du texte en forme dans Docs', 'to format text in Docs'),
+  p4: t('à corriger un texte dans Docs (effacer, annuler, couper-coller)', 'to fix text in Docs (delete, undo, cut and paste)'),
+  d1: t('à structurer un document Docs (titres, listes, cases à cocher)', 'to structure a Docs document (headings, lists, checkboxes)'),
+  d2: t('à déplacer les blocs d’un document Docs', 'to move the blocks of a Docs document around'),
+  d3: t('à utiliser les commandes de Docs (menu /, tableaux, code)', 'to use the commands of Docs (the / menu, tables, code)'),
+};
+const SHARE_PITCH = t(
+  `C’est « ${GAME_NAME} », un mini-jeu de 2 minutes pour apprendre les raccourcis clavier de Docs.`,
+  `It’s “${GAME_NAME}”, a 2-minute mini-game to learn the keyboard shortcuts of Docs.`,
+);
+const SHARE_PITCH_ALL = t(
+  `C’est « ${GAME_NAME} », un mini-jeu où la souris est interdite.`,
+  `It’s “${GAME_NAME}”, a mini-game where the mouse is off limits.`,
+);
+const SHARE_DARE = t('Je te mets au défi de faire mieux', 'I challenge you to beat me');
 // Words used in several places.
 const RANDOM = t('Défi aléatoire', 'Random challenge');
 const CHALLENGE = t('Défi clavier Docs', 'Docs keyboard challenge');
@@ -387,6 +407,20 @@ async function drawBadge(d: { kicker: string; title: string; name: string; line:
   x.fillText(`${GAME_NAME} · ${new Date().toLocaleDateString(t('fr-FR', 'en-GB'))}`, 48, H - 34);
   return c;
 }
+
+// The way out to Docs: its documentation in French, its GitHub repository in English.
+const DocsCta = ({ from, className = 'card-section' }: { from: 'home' | 'level' | 'random' | 'final'; className?: string }) => (
+  <section className={`docs-cta ${className}`}>
+    <h2>{t('Continuez à gagner du temps sur Docs, sans votre souris', 'Docs is open source')}</h2>
+    <p className="small">{t(
+      `Docs est l’éditeur collaboratif des agents publics : écrivez, structurez et partagez vos documents à plusieurs${from === 'home' ? '' : ', avec les raccourcis que vous venez d’apprendre'}.`,
+      'Docs is the collaborative editor of French public servants, built in the open. Read its code, try it, or host your own.',
+    )}</p>
+    <a className="btn" href={DOCS_URL} target="_blank" rel="noopener" onClick={() => track('docs_cta_clicked', { from })}>
+      {t('Découvrir Docs', 'See Docs on GitHub')} <span aria-hidden="true">↗</span><span className="sr-only">{t(' (nouvel onglet)', ' (new tab)')}</span>
+    </a>
+  </section>
+);
 
 // The message to share, with its copy button.
 function ShareText({ text }: { text: string }) {
@@ -746,13 +780,25 @@ function App() {
   const resultShare = () => {
     if (!last) return '';
     if (run.kind === 'random') {
-      return `${RANDOM} · ${GAME_NAME}\n${last.log.map(square).join('')} ${fmtShort(last.ms)}\n${t('À vous :', 'Your turn:')} ${baseUrl()}`;
+      const n = last.log.length;
+      return t(
+        `⌨️ Je viens de faire ${n} missions tirées au sort dans Docs, au clavier : ${last.log.map(square).join('')} en ${fmtShort(last.ms)}.\n${SHARE_PITCH}\n${SHARE_DARE} 👉 ${baseUrl()}`,
+        `⌨️ I just did ${n} random missions in Docs with the keyboard: ${last.log.map(square).join('')} in ${fmtShort(last.ms)}.\n${SHARE_PITCH}\n${SHARE_DARE} 👉 ${baseUrl()}`,
+      );
     }
     const link = `${baseUrl()}#defi-${slug(name)}-${LEVELS[run.level].id}-${Math.round(last.ms / 1000)}`;
-    return t(
-      `Niveau ${run.level + 1} « ${LEVELS[run.level].title} » du défi « ${GAME_NAME} » : ${starEmoji(last.stars)} en ${fmtShort(last.ms)}${last.clicks ? ` avec ${clicksText(last.clicks)} 🔥` : ' sans toucher la souris 🐭🚫'}.\nFaites mieux : ${link}`,
-      `Level ${run.level + 1} “${LEVELS[run.level].title}” of the “${GAME_NAME}” challenge: ${starEmoji(last.stars)} in ${fmtShort(last.ms)}${last.clicks ? ` with ${clicksText(last.clicks)} 🔥` : ' without touching the mouse 🐭🚫'}.\nBeat that: ${link}`,
-    );
+    const learned = LEARNED[LEVELS[run.level].id];
+    const score = `${starEmoji(last.stars)} en ${fmtShort(last.ms)}`;
+    const scoreEn = `${starEmoji(last.stars)} in ${fmtShort(last.ms)}`;
+    return last.clicks
+      ? t(
+        `⌨️ Je viens d’apprendre ${learned} : ${score}, avec ${clicksText(last.clicks)}.\n${SHARE_PITCH}\nJe te mets au défi de le faire sans la souris 👉 ${link}`,
+        `⌨️ I just learned ${learned}: ${scoreEn}, with ${clicksText(last.clicks)}.\n${SHARE_PITCH}\nI dare you to do it without the mouse 👉 ${link}`,
+      )
+      : t(
+        `⌨️ Je viens d’apprendre ${learned} sans toucher la souris : ${score}.\n${SHARE_PITCH}\n${SHARE_DARE} 👉 ${link}`,
+        `⌨️ I just learned ${learned} without touching the mouse: ${scoreEn}.\n${SHARE_PITCH}\n${SHARE_DARE} 👉 ${link}`,
+      );
   };
 
   const leaderboardBody = (
@@ -890,6 +936,8 @@ function App() {
             </section>
           )}
 
+          <DocsCta from="home" className="track" />
+
           <section className="howto">
             <p className="eyebrow">{t('Comment ça marche', 'How it works')}</p>
             <ul className="rules">
@@ -968,6 +1016,7 @@ function App() {
                 ))}
               </ul>
             </div>
+            <DocsCta from={run.kind === 'random' ? 'random' : 'level'} />
           </div>
         </div>
       )}
@@ -1000,15 +1049,16 @@ function App() {
                 </div>
               </div>
               <ShareText text={t(
-                `J’ai fini les ${LEVELS.length} niveaux du défi « ${GAME_NAME} » avec ${totalStars}/${TOTAL_STARS} ⭐. Badge : ${tier.emoji} ${tier.name}.\nÀ vous : `,
-                `I finished all ${LEVELS.length} levels of the “${GAME_NAME}” challenge with ${totalStars}/${TOTAL_STARS} ⭐. Badge: ${tier.emoji} ${tier.name}.\nYour turn: `,
-              ) + `${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />
+                `⌨️ Je viens de finir les ${LEVELS.length} niveaux pour apprendre les raccourcis clavier de Docs : ${totalStars}/${TOTAL_STARS} ⭐, badge ${tier.emoji} ${tier.name}.\n${SHARE_PITCH_ALL}\n${SHARE_DARE}`,
+                `⌨️ I just finished all ${LEVELS.length} levels to learn the keyboard shortcuts of Docs: ${totalStars}/${TOTAL_STARS} ⭐, badge ${tier.emoji} ${tier.name}.\n${SHARE_PITCH_ALL}\n${SHARE_DARE}`,
+              ) + ` 👉 ${baseUrl()}#defi-${slug(name)}-tout-${totalStars}`} />
               <ul className="recap card-section">
                 {LEVELS.map((lv, i) => <li key={lv.id}><span>{t('Niveau', 'Level')} {i + 1} · {lv.title}</span><span><StarsImg n={resultOf(results, i)?.stars || 0} /> {resultOf(results, i) ? fmt(resultOf(results, i).ms) : ''}</span></li>)}
               </ul>
               <div className="row">
                 <button className="btn ghost" type="button" onClick={() => setScreen('home')}>{ALL_LEVELS} <kbd>{LABEL.Escape}</kbd></button>
               </div>
+              <DocsCta from="final" />
             </section>
           </main>
         );
