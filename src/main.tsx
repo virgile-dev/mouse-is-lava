@@ -875,6 +875,7 @@ function App() {
             <form className="start" onSubmit={(e) => { e.preventDefault(); if (allDone && !defi) { setScreen('final'); return; } start({ kind: 'level', level: startLevel }); }} noValidate>
               <div className="row">
                 <button className="btn" type="submit" autoFocus>{allDone && !defi ? FINAL_BADGE : startLevel === 0 && !resultOf(results, 0) ? t('Commencer au niveau 1', 'Start at level 1') : t(`Continuer au niveau ${startLevel + 1}`, `Continue at level ${startLevel + 1}`)} <kbd>{LABEL.Enter}</kbd></button>
+                {allDone && !defi && <button className="btn ghost" type="button" onClick={() => start({ kind: 'level', level: 0 })}>{t('Rejouer', 'Play again')} <kbd>1</kbd></button>}
               </div>
             </form>
             <p className="small coarse-note">{t('Ce défi se joue avec un clavier physique : branchez-en un ou revenez sur ordinateur.', 'This challenge needs a physical keyboard: plug one in or come back on a computer.')}</p>
