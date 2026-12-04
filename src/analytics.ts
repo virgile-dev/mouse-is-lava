@@ -1,4 +1,5 @@
 import posthog from 'posthog-js';
+import { LANG } from './i18n';
 
 /**
  * Anonymous usage statistics, sent to PostHog (EU cloud).
@@ -6,7 +7,7 @@ import posthog from 'posthog-js';
  * - No cookie and nothing stored in the browser (persistence "memory"): each
  *   visit is a new anonymous visitor, and no consent banner is needed.
  * - No session recording, no autocapture: only the page view and the events
- *   below, with game data only (level, time, clicks, stars). Never the pseudo
+ *   below, with game data only (level, time, clicks, stars, language). Never the pseudo
  *   or the e-mail of the leaderboard.
  * - The part of the address after # is removed: challenge links carry the
  *   sender's pseudo there (#defi-<pseudo>-...).
@@ -31,6 +32,8 @@ if (ON) {
         if (e?.properties) for (const [k, v] of Object.entries(e.properties)) {
           if (typeof v === 'string' && /^https?:\/\//.test(v)) e.properties[k] = v.split('#')[0];
         }
+        // Every event, page views included, says which language the game is in.
+        if (e?.properties) e.properties.lang = LANG;
         return e;
       },
     });
@@ -41,7 +44,8 @@ export type Event =
   | 'game_started' | 'game_completed' | 'game_quit'
   | 'challenge_link_opened'
   | 'leaderboard_opened' | 'leaderboard_joined' | 'leaderboard_left'
-  | 'about_opened' | 'share_message_copied' | 'badge_copied';
+  | 'about_opened' | 'share_message_copied' | 'badge_copied'
+  | 'language_switched';
 
 export function track(event: Event, props?: Record<string, string | number | boolean | null>) {
   if (!ON) return;

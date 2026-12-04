@@ -7,6 +7,7 @@
 // change or delete the player's rows, so it is never shown, and the public
 // list only carries a hash of it.
 import { FormEvent, ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { t } from './i18n';
 
 const API = 'https://mouseislava9a1bpaci-leaderboard.functions.fnc.fr-par.scw.cloud';
 // Who to write to about the email (GDPR notice).
@@ -29,13 +30,17 @@ export function saveMembership(m: Membership) {
   try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* storage unavailable */ }
 }
 
-const ANIMALS = ['Mulot', 'Hérisson', 'Loutre', 'Renard', 'Blaireau', 'Écureuil', 'Castor', 'Lynx', 'Hibou', 'Belette'];
+const ANIMALS = t(
+  ['Mulot', 'Hérisson', 'Loutre', 'Renard', 'Blaireau', 'Écureuil', 'Castor', 'Lynx', 'Hibou', 'Belette'],
+  ['Field mouse', 'Hedgehog', 'Otter', 'Fox', 'Badger', 'Squirrel', 'Beaver', 'Lynx', 'Owl', 'Weasel'],
+);
 const randomName = () => `${ANIMALS[Math.floor(Math.random() * ANIMALS.length)]} ${10 + Math.floor(Math.random() * 90)}`;
 function newId() {
   const b = new Uint8Array(16);
   crypto.getRandomValues(b);
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
+const OPTIONAL = t('(facultatif)', '(optional)');
 export const isEmail = (v: string) => /^[^\s@<>]{1,64}@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v) && v.length <= 254;
 
 async function post(body: object) {
@@ -112,25 +117,25 @@ const fmtTotal = (ms: number) => {
 };
 
 export function Board({ players, myId, failed, stale, total }: { players: Player[] | null; myId: string; failed: boolean; stale: boolean; total: number }) {
-  if (failed && !players) return <p className="small">Le classement ne répond pas pour l’instant. Vos scores restent enregistrés dans votre navigateur.</p>;
-  if (!players) return <p className="small">Chargement du classement…</p>;
-  if (!players.length) return <p className="small">Personne au classement pour l’instant. À vous l’honneur !</p>;
+  if (failed && !players) return <p className="small">{t('Le classement ne répond pas pour l’instant. Vos scores restent enregistrés dans votre navigateur.', 'The leaderboard is not responding right now. Your scores stay saved in your browser.')}</p>;
+  if (!players) return <p className="small">{t('Chargement du classement…', 'Loading the leaderboard…')}</p>;
+  if (!players.length) return <p className="small">{t('Personne au classement pour l’instant. À vous l’honneur !', 'Nobody on the leaderboard yet. Be the first!')}</p>;
   const top = players.slice(0, 10);
   const mine = players.findIndex((p) => p.id === myId);
   const rows: [Player, number][] = top.map((p, i) => [p, i]);
   if (mine >= 10) rows.push([players[mine], mine]);
-  const note = failed ? 'Le classement ne répond pas : voici le dernier connu.' : stale ? 'Mise à jour du classement…' : '';
+  const note = failed ? t('Le classement ne répond pas : voici le dernier connu.', 'The leaderboard is not responding: here is the last one known.') : stale ? t('Mise à jour du classement…', 'Updating the leaderboard…') : '';
   return (
     <>
     {note && <p className="small board-note">{note}</p>}
     <table className="board-table">
-      <caption className="sr-only">Classement, du premier au dernier</caption>
-      <thead><tr><th scope="col"><span aria-hidden="true">#</span><span className="sr-only">Rang</span></th><th scope="col">Joueur</th><th scope="col">Niveaux</th><th scope="col"><span aria-hidden="true">★</span><span className="sr-only">Étoiles</span></th><th scope="col">Temps total</th></tr></thead>
+      <caption className="sr-only">{t('Classement, du premier au dernier', 'Leaderboard, from first to last')}</caption>
+      <thead><tr><th scope="col"><span aria-hidden="true">#</span><span className="sr-only">{t('Rang', 'Rank')}</span></th><th scope="col">{t('Joueur', 'Player')}</th><th scope="col">{t('Niveaux', 'Levels')}</th><th scope="col"><span aria-hidden="true">★</span><span className="sr-only">{t('Étoiles', 'Stars')}</span></th><th scope="col">{t('Temps total', 'Total time')}</th></tr></thead>
       <tbody>
         {rows.map(([p, i]) => (
           <tr key={p.id} className={p.id === myId ? 'me' : ''}>
             <td>{i + 1}</td>
-            <td>{p.nom}{p.id === myId ? ' (vous)' : ''}</td>
+            <td>{p.nom}{p.id === myId ? t(' (vous)', ' (you)') : ''}</td>
             <td>{p.levels} / {total}</td>
             <td>{p.stars}</td>
             <td>{fmtTotal(p.ms)}</td>
@@ -153,27 +158,30 @@ export function JoinForm({ initial, onSubmit, onCancel, cancelLabel, submitLabel
   const noticeId = useId();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (email.trim() && !isEmail(email.trim())) { setError('Cette adresse e-mail ne semble pas valide.'); return; }
+    if (email.trim() && !isEmail(email.trim())) { setError(t('Cette adresse e-mail ne semble pas valide.', 'This email address does not look valid.')); return; }
     setBusy(true); setError('');
-    try { await onSubmit(nom, email); } catch { setError('Le classement ne répond pas. Réessayez dans un moment.'); }
+    try { await onSubmit(nom, email); } catch { setError(t('Le classement ne répond pas. Réessayez dans un moment.', 'The leaderboard is not responding. Try again in a moment.')); }
     setBusy(false);
   };
   return (
     <form className="join" onSubmit={submit} noValidate>
       <div className="join-fields">
-        <label><span>Pseudo <span className="opt">(facultatif)</span></span>
-          <input type="text" value={nom} maxLength={24} placeholder="Ex. : Ninja du Ctrl" onChange={(e) => setNom(e.target.value)} autoComplete="nickname" />
+        <label><span>{t('Pseudo', 'Nickname')} <span className="opt">{OPTIONAL}</span></span>
+          <input type="text" value={nom} maxLength={24} placeholder={t('Ex. : Ninja du Ctrl', 'E.g. Ctrl Ninja')} onChange={(e) => setNom(e.target.value)} autoComplete="nickname" />
         </label>
-        <label><span>E-mail professionnel <span className="opt">(facultatif)</span></span>
-          <input type="email" value={email} maxLength={254} placeholder="prenom.nom@exemple.gouv.fr" onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby={noticeId} />
+        <label><span>{t('E-mail professionnel', 'Work email')} <span className="opt">{OPTIONAL}</span></span>
+          <input type="email" value={email} maxLength={254} placeholder={t('prenom.nom@exemple.gouv.fr', 'firstname.lastname@example.gouv.fr')} onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-describedby={noticeId} />
         </label>
       </div>
       <p className="small" id={noticeId}>
-        Sans pseudo, on vous en donne un au hasard. Les lots sont réservés aux agents publics français : nous vérifions l’adresse e-mail des gagnants avant l’envoi. Votre e-mail n’est jamais affiché : il sert uniquement à contacter les gagnants, et il est supprimé après l’envoi des lots. Vous pouvez quitter le classement à tout moment depuis l’accueil. Une question : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+        {t(
+          'Sans pseudo, on vous en donne un au hasard. Les lots sont réservés aux agents publics français : nous vérifions l’adresse e-mail des gagnants avant l’envoi. Votre e-mail n’est jamais affiché : il sert uniquement à contacter les gagnants, et il est supprimé après l’envoi des lots. Vous pouvez quitter le classement à tout moment depuis l’accueil. Une question : ',
+          'Without a nickname, you get a random one. Prizes are reserved for French public servants: we check the winners’ email address before sending them. Your email is never shown: it is only used to contact the winners, and it is deleted once the prizes are sent. You can leave the leaderboard at any time from the home page. A question? ',
+        )}<a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
       {error && <p className="small join-error" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn" type="submit" disabled={busy}>{busy ? 'Envoi…' : submitLabel}</button>
+        <button className="btn" type="submit" disabled={busy}>{busy ? t('Envoi…', 'Sending…') : submitLabel}</button>
         <button className="btn ghost" type="button" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
       </div>
     </form>
@@ -204,19 +212,22 @@ export function JoinModal({ joined, name, total, board, onJoin, onDecline, onClo
     <dialog ref={ref} className="join-modal" aria-labelledby="join-title" onCancel={(e) => { e.preventDefault(); if (joined) onClose(); else onDecline(); }}>
       {joined ? (
         <>
-          <h2 id="join-title" className="join-title">🏆 Vous êtes au classement, {name}</h2>
+          <h2 id="join-title" className="join-title">{t(`🏆 Vous êtes au classement, ${name}`, `🏆 You are on the leaderboard, ${name}`)}</h2>
           {board}
-          <p className="small">Chaque nouveau record est envoyé au classement. Pseudo, e-mail ou départ : tout se règle depuis l’accueil.</p>
-          <div className="row"><button className="btn join-continue" type="button" onClick={onClose}>Continuer</button></div>
+          <p className="small">{t('Chaque nouveau record est envoyé au classement. Pseudo, e-mail ou départ : tout se règle depuis l’accueil.', 'Every new personal best is sent to the leaderboard. Nickname, email or leaving: it is all on the home page.')}</p>
+          <div className="row"><button className="btn join-continue" type="button" onClick={onClose}>{t('Continuer', 'Continue')}</button></div>
         </>
       ) : (
         <>
-          <p className="eyebrow">Classement</p>
-          <h2 id="join-title" className="join-title">🏆 Rejoindre le classement ?</h2>
-          <p>Comparez vos temps avec les autres joueurs, sous un pseudo. Le classement est ouvert à tous.</p>
-          <p>Les plus rapides sur les {total} niveaux recevront des stickers et une surprise 🎁 Les lots sont réservés aux agents publics français : laissez votre e-mail professionnel pour y participer.</p>
-          <p className="small">Pour l’instant, vos scores restent dans ce navigateur. Rien n’est envoyé tant que vous ne rejoignez pas le classement.</p>
-          <JoinForm submitLabel="Rejoindre le classement" cancelLabel="Non merci" onSubmit={onJoin} onCancel={onDecline} />
+          <p className="eyebrow">{t('Classement', 'Leaderboard')}</p>
+          <h2 id="join-title" className="join-title">{t('🏆 Rejoindre le classement ?', '🏆 Join the leaderboard?')}</h2>
+          <p>{t('Comparez vos temps avec les autres joueurs, sous un pseudo. Le classement est ouvert à tous.', 'Compare your times with other players, under a nickname. The leaderboard is open to everyone.')}</p>
+          <p>{t(
+            `Les plus rapides sur les ${total} niveaux recevront des stickers et une surprise 🎁 Les lots sont réservés aux agents publics français : laissez votre e-mail professionnel pour y participer.`,
+            `The fastest players on all ${total} levels will receive stickers and a surprise 🎁 Prizes are reserved for French public servants: leave your work email to take part.`,
+          )}</p>
+          <p className="small">{t('Pour l’instant, vos scores restent dans ce navigateur. Rien n’est envoyé tant que vous ne rejoignez pas le classement.', 'For now, your scores stay in this browser. Nothing is sent until you join the leaderboard.')}</p>
+          <JoinForm submitLabel={t('Rejoindre le classement', 'Join the leaderboard')} cancelLabel={t('Non merci', 'No thanks')} onSubmit={onJoin} onCancel={onDecline} />
         </>
       )}
     </dialog>
@@ -244,9 +255,9 @@ export function LeaderboardModal({ onClose, children }: { onClose: () => void; c
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <h2 id="lb-modal-title" className="join-title">🏆 Classement</h2>
+      <h2 id="lb-modal-title" className="join-title">🏆 {t('Classement', 'Leaderboard')}</h2>
       {children}
-      <div className="row"><button className="btn leaderboard-close" type="button" onClick={onClose}>Fermer <kbd>Échap</kbd></button></div>
+      <div className="row"><button className="btn leaderboard-close" type="button" onClick={onClose}>{t('Fermer', 'Close')} <kbd>{t('Échap', 'Esc')}</kbd></button></div>
     </dialog>
   );
 }
