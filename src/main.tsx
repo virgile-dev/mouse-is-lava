@@ -801,14 +801,14 @@ function App() {
       );
   };
 
-  const leaderboardBody = (
+  const leaderboardBody = (full: boolean) => (
     <>
       <p className="small">{t(
         `Ouvert à tous. Les plus rapides sur les ${LEVELS.length} niveaux recevront des stickers et une surprise 🎁 (lots réservés aux agents publics français, vérifiés par l’e-mail professionnel). Rang : niveaux terminés, puis temps total de vos meilleurs temps.`,
         `Open to everyone. The fastest players on all ${LEVELS.length} levels will receive stickers and a surprise 🎁 (prizes reserved for French public servants, checked by their work email). Rank: levels finished, then the total of your best times.`,
       )}</p>
       {!profile && <p className="small">{SCORES_LOCAL}</p>}
-      <Board {...board} total={LEVELS.length} />
+      <Board {...board} total={LEVELS.length} full={full} onShowAll={full ? undefined : openBoard} />
       {joinOpen ? (
         <JoinForm initial={profile || undefined} submitLabel={profile ? t('Enregistrer', 'Save') : JOIN} cancelLabel={t('Annuler', 'Cancel')} onSubmit={onJoin} onCancel={() => setJoinOpen(false)} />
       ) : (
@@ -932,7 +932,7 @@ function App() {
                 <h2 id="lb-title">{LEADERBOARD}</h2>
                 {profile && <span className="stars-total">{t('Vous :', 'You:')} {profile.nom}</span>}
               </div>
-              {leaderboardBody}
+              {leaderboardBody(false)}
             </section>
           )}
 
@@ -1022,7 +1022,7 @@ function App() {
       )}
 
       {about && <AboutModal onClose={() => setAbout(false)} />}
-      {boardOpen && <LeaderboardModal onClose={() => { setBoardOpen(false); setJoinOpen(false); }}>{leaderboardBody}</LeaderboardModal>}
+      {boardOpen && <LeaderboardModal onClose={() => { setBoardOpen(false); setJoinOpen(false); }}>{leaderboardBody(true)}</LeaderboardModal>}
 
       {screen === 'result' && modal && (
         <JoinModal

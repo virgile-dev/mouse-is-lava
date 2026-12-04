@@ -116,18 +116,26 @@ const fmtTotal = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export function Board({ players, myId, failed, stale, total }: { players: Player[] | null; myId: string; failed: boolean; stale: boolean; total: number }) {
+const BOARD_TOP = 10; // rows shown in the compact board (home page, after a level)
+
+/** The leaderboard table. Compact: the top 10, plus the player's own row if they are further down.
+ * Full (in the leaderboard modal): every player in a scrolling box, the player's own row sticky. */
+export function Board({ players, myId, failed, stale, total, full, onShowAll }: {
+  players: Player[] | null; myId: string; failed: boolean; stale: boolean; total: number; full?: boolean; onShowAll?: () => void;
+}) {
   if (failed && !players) return <p className="small">{t('Le classement ne répond pas pour l’instant. Vos scores restent enregistrés dans votre navigateur.', 'The leaderboard is not responding right now. Your scores stay saved in your browser.')}</p>;
   if (!players) return <p className="small">{t('Chargement du classement…', 'Loading the leaderboard…')}</p>;
   if (!players.length) return <p className="small">{t('Personne au classement pour l’instant. À vous l’honneur !', 'Nobody on the leaderboard yet. Be the first!')}</p>;
-  const top = players.slice(0, 10);
+  const count = full ? players.length : Math.min(BOARD_TOP, players.length);
   const mine = players.findIndex((p) => p.id === myId);
-  const rows: [Player, number][] = top.map((p, i) => [p, i]);
-  if (mine >= 10) rows.push([players[mine], mine]);
+  const rows: [Player, number][] = players.slice(0, count).map((p, i) => [p, i]);
+  if (mine >= count) rows.push([players[mine], mine]);
   const note = failed ? t('Le classement ne répond pas : voici le dernier connu.', 'The leaderboard is not responding: here is the last one known.') : stale ? t('Mise à jour du classement…', 'Updating the leaderboard…') : '';
   return (
     <>
     {note && <p className="small board-note">{note}</p>}
+    {full && <p className="small">{players.length === 1 ? t('1 joueur.', '1 player.') : t(`${players.length} joueurs.`, `${players.length} players.`)}</p>}
+    <div {...(full ? { className: 'board-scroll', tabIndex: 0, role: 'region', 'aria-label': t('Classement complet', 'Full leaderboard') } : {})}>
     <table className="board-table">
       <caption className="sr-only">{t('Classement, du premier au dernier', 'Leaderboard, from first to last')}</caption>
       <thead><tr><th scope="col"><span aria-hidden="true">#</span><span className="sr-only">{t('Rang', 'Rank')}</span></th><th scope="col">{t('Joueur', 'Player')}</th><th scope="col">{t('Niveaux', 'Levels')}</th><th scope="col"><span aria-hidden="true">★</span><span className="sr-only">{t('Étoiles', 'Stars')}</span></th><th scope="col">{t('Temps total', 'Total time')}</th></tr></thead>
@@ -143,6 +151,11 @@ export function Board({ players, myId, failed, stale, total }: { players: Player
         ))}
       </tbody>
     </table>
+    </div>
+    {count < players.length && <p className="small board-count">{t(`Les ${count} premiers sur ${players.length} joueurs.`, `The top ${count} of ${players.length} players.`)}</p>}
+    {count < players.length && onShowAll && (
+      <button className="btn ghost board-more" type="button" onClick={onShowAll}>{t('Voir tout le classement', 'See the full leaderboard')}</button>
+    )}
     </>
   );
 }

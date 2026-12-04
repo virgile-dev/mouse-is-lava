@@ -1,7 +1,5 @@
 # The mouse is lava
 
-[Version française](README.md)
-
 A game to learn the keyboard shortcuts of [Docs](https://github.com/suitenumerique/docs), played in the real Docs editor (BlockNote 0.57, Mantine 9.8, React 19.3.1, French or English dictionary, the same table options and the same `/` menu).
 
 The mouse works, but every click costs 5 seconds. The keyboard is free.
@@ -62,9 +60,3 @@ Tests the leaderboard against the real function and the real Grist document (ser
 | `api/` | Leaderboard API: a Scaleway function between the game and Grist, which holds the Grist key (see `api/README.md`) |
 | `src/comments.ts` | In-memory comment threads, kept for the "Comment" level, removed for now |
 | `build.mjs` | esbuild bundle into a single HTML page |
-
-## What the game taught us about Docs
-
-- Opening a comment thread or creating one needs the mouse: BlockNote 0.57 only opens a thread on click, and Docs only creates a comment from the toolbar button. The "Comment" level gave those two clicks for free.
-- With the French dictionary, `:star` then `Enter` inserts 🤩, not ⭐.
-- `Ctrl+→` stops before the space on Linux (like `⌥+→` on Mac), after the space on Windows.
