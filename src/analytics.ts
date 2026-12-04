@@ -45,7 +45,7 @@ export type Event =
   | 'challenge_link_opened'
   | 'leaderboard_opened' | 'leaderboard_joined' | 'leaderboard_left'
   | 'about_opened' | 'share_message_copied' | 'badge_copied'
-  | 'language_switched';
+  | 'language_switched' | 'docs_cta_clicked';
 
 export function track(event: Event, props?: Record<string, string | number | boolean | null>) {
   if (!ON) return;
