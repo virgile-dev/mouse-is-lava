@@ -8,7 +8,7 @@ The mouse works, but every click costs 5 seconds. The keyboard is free.
 
 - **Two tracks**, both open from the start, with their levels unlocked in order:
   - **Universal shortcuts** (4 levels): the shortcuts that work in almost every editor (move around, select, format, fix);
-  - **Docs shortcuts** (3 levels): the ones specific to Docs and BlockNote (structure, blocks, `/` commands and emojis).
+  - **Docs shortcuts** (4 levels): the ones specific to Docs and BlockNote (structure, blocks, `/` commands and emojis, then a small presentation: dividers, columns, an image, and presentation mode).
 - **Stars** for each level: one for finishing, one for no mouse click, one for beating the reference time.
 - **Random challenge**: one mission drawn at random from each level, at every game. Easier missions on the levels not played yet, harder ones on the levels finished with 3 stars. The result is a 🟩 🟨 🟥 grid and a personal best.
 - **Shared leaderboard**, offered after the first level: optional nickname, optional email to receive the prizes (never shown), ranked by levels finished, then total time. Players can join it, change their profile or leave it from the home page. It only works on the published page (and `localhost`); opened as a local file, the game keeps its scores in the browser.
@@ -27,6 +27,13 @@ npm install
 ```bash
 npm run build
 ```
+
+```bash
+npm run play
+```
+
+Builds the game and opens it in the default browser, to try a change.
+Add a level, by its number or its id, to start it at once, even locked: `npm run play -- 8` (or `npm run play -- d5`). Add a mission number to start there: `npm run play -- 8 10`. The result of such a test run is not saved.
 
 `out/site/index.html` is the page published on GitHub Pages: the `.github/workflows/pages.yml` workflow builds and publishes it on every push to `main` (once: Settings → Pages → Source "GitHub Actions").
 
@@ -56,6 +63,7 @@ Tests the leaderboard against the real function and the real Grist document (ser
 | `src/i18n.ts` | Language of the page (French or English) and `t(fr, en)`, which picks the text |
 | `src/main.tsx` | Screens, timer, penalties, random challenge, badges, BlockNote editor set up like Docs |
 | `src/analytics.ts` | Anonymous PostHog statistics: settings and list of events |
+| `src/present.tsx` | The document's "…" menu and a simple presentation mode (one slide per part between dividers), for the last Docs level |
 | `src/leaderboard.tsx` | Shared leaderboard: offer after the first level, form, table, API calls |
 | `api/` | Leaderboard API: a Scaleway function between the game and Grist, which holds the Grist key (see `api/README.md`) |
 | `src/comments.ts` | In-memory comment threads, kept for the "Comment" level, removed for now |

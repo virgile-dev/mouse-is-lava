@@ -6,12 +6,14 @@
   "license": "MIT",
   "scripts": {
     "build": "node build.mjs",
+    "play": "node build.mjs && node play.mjs",
     "test": "node build.mjs && node tests/play-all.cjs out/test.html fr && node tests/play-all.cjs out/test.html en"
   },
   "dependencies": {
     "@blocknote/core": "0.57.0",
     "@blocknote/mantine": "0.57.0",
     "@blocknote/react": "0.57.0",
+    "@blocknote/xl-multi-column": "0.57.0",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@gouvfr-lasuite/ui-components": "2.0.0",
