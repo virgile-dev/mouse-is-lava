@@ -3,6 +3,8 @@
 // change or selection move. Any way of reaching the goal counts, mouse
 // included: the mouse just costs time.
 import { TextSelection } from '@tiptap/pm/state';
+import { DOCS, LINK_TO_BLOCK_CLASS, docUrl } from './docslinks';
+import { ME } from './comments';
 import { t } from './i18n';
 
 export type Ed = any;
@@ -18,6 +20,8 @@ export type Mission = {
   sabotage?: (ed: Ed) => void;
   /** Turns on Docs' comments; `seed` adds Camille's thread on that text. */
   comments?: { seed?: { anchor: string; text: string } };
+  /** Clicks that cost nothing: what Docs only offers to the mouse. */
+  freeClicks?: string;
   /** Excluded from the random challenge (needs the clipboard or a timed event). */
   noRandom?: boolean;
   /** Shows the document's "…" menu and listens for the presentation shortcut. */
@@ -27,7 +31,7 @@ export type TrackId = 'partout' | 'docs';
 export type Level = { id: string; track: TrackId; title: string; skills: string; emoji: string; par: number; missions: Mission[] };
 export const TRACKS: { id: TrackId; title: string; lead: string }[] = [
   { id: 'partout', title: t('Raccourcis génériques', 'Universal shortcuts'), lead: t('Les raccourcis qui marchent dans presque tous les éditeurs de texte, Docs compris.', 'The shortcuts that work in almost every text editor, Docs included.') },
-  { id: 'docs', title: t('Raccourcis dans Docs', 'Docs shortcuts'), lead: t('Les raccourcis propres à Docs et à son éditeur BlockNote : blocs, titres, menu /, commentaires.', 'The shortcuts specific to Docs and its BlockNote editor: blocks, headings, the / menu, comments.') },
+  { id: 'docs', title: t('Raccourcis dans Docs', 'Docs shortcuts'), lead: t('Les raccourcis propres à Docs et à son éditeur BlockNote : blocs, titres, menu /, mentions, liens, commentaires.', 'The shortcuts specific to Docs and its BlockNote editor: blocks, headings, the / menu, mentions, links, comments.') },
 ];
 
 export const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
@@ -43,6 +47,7 @@ const run = (p: Part) =>
     : { type: 'text', text: p[0], styles: { backgroundColor: 'yellow', ...(p[1] === 'bold' ? { bold: true } : {}) } };
 const P = (...parts: Part[]) => ({ type: 'paragraph', content: parts.map(run) });
 const H = (level: number, text: string) => ({ type: 'heading', props: { level }, content: text });
+const HH = (level: number, text: string) => ({ type: 'heading', props: { level }, content: [run([text])] });
 const LI = (text: string) => ({ type: 'bulletListItem', content: text });
 
 // ---------- Editor helpers ----------
@@ -87,6 +92,19 @@ const cursorAfter = (needle: string) => (ed: Ed) => { const f = find(ed, needle)
 const blockText = (ed: Ed, start: string) => textOf(allBlocks(ed).find((b) => textOf(b).startsWith(start)));
 const hasStyle = (ed: Ed, word: string, style: string) =>
   allBlocks(ed).some((b) => Array.isArray(b.content) && b.content.some((c: any) => (c.text || '').includes(word) && c.styles?.[style]));
+/** The inline content of the doc (mentions, links) of a type. */
+const inlines = (ed: Ed, type: string): any[] =>
+  allBlocks(ed).flatMap((b) => (Array.isArray(b.content) ? b.content.filter((c: any) => c.type === type) : []));
+const lower = (s: string) => s.normalize('NFC').toLocaleLowerCase();
+/** Positions of every occurrence of a word in the doc, whatever its case. */
+function occurrences(ed: Ed, needle: string) {
+  const out: { from: number; to: number }[] = [];
+  for (const tb of textblocks(ed)) {
+    const text = lower(tb.text), n = lower(needle);
+    for (let i = text.indexOf(n); i >= 0; i = text.indexOf(n, i + 1)) out.push({ from: tb.start + i, to: tb.start + i + n.length });
+  }
+  return out;
+}
 const isType = (ed: Ed, text: string, type: string, props?: Record<string, unknown>) => {
   const b = byText(ed, text);
   return !!b && b.type === type && Object.entries(props || {}).every(([k, v]) => b.props?.[k] === v);
@@ -121,6 +139,7 @@ const W = {
   planning: t('Planning des livrables', 'Delivery schedule'),
   aob: t('Questions diverses', 'Any other business'),
   steering: t('Comité de pilotage', 'Steering committee'),
+  decisions: t('Décisions', 'Decisions'),
 };
 const fourLines = [P(W.agenda), P(W.budget), P(W.hiring), P(W.planning), P(W.aob)];
 const PARA = t(
@@ -387,6 +406,64 @@ export const LEVELS: Level[] = [
         hint: same([o([['Mod', 'Alt', 'P']]), o([['…'], [t('Présenter', 'Present')]], t('le menu en haut du document', 'the menu at the top of the document'))]),
         doc: deck, setup: cursorAtEndOf(S.thanks), present: true, noRandom: true,
         check: (_ed, ctx) => !!ctx.presented },
+    ],
+  },
+  {
+    id: 'd6', track: 'docs', title: t('Mentionner et relier', 'Mention and link'), skills: t('Mentionner quelqu’un, lier un doc ou un bloc, chercher et remplacer, commenter', 'Mention someone, link a doc or a block, find and replace, comment'), emoji: '🔗', par: 90,
+    missions: [
+      { text: t('Mentionnez Camille à la fin de la phrase.', 'Mention Camille at the end of the sentence.'),
+        hint: same([o([['@'], ['cam'], ['Enter']])]),
+        doc: [P(t('Relecture du budget confiée à ', 'Budget review assigned to '))], setup: cursorAtEndOf(t('Relecture', 'Budget review')),
+        check: (ed) => inlines(ed, 'userMentionInline').some((m) => m.props.userId === 'camille') },
+      { text: t(`Liez le doc « ${W.budget} » à la fin de la phrase.`, `Link the “${W.budget}” doc at the end of the sentence.`),
+        hint: same([o([['@'], ['budget'], ['Enter']]), o([['/'], [t('lier', 'link')], ['Enter'], ['budget'], ['Enter']])]),
+        doc: [P(t('Les chiffres détaillés sont dans ', 'The detailed figures are in '))], setup: cursorAtEndOf(t('Les chiffres', 'The detailed')),
+        check: (ed) => inlines(ed, 'interlinkingLinkInline').some((l) => l.props.docId === DOCS.budget.id) },
+      { text: t('Coupez l’adresse du doc, puis collez-la sur « Le planning » : le texte devient un lien vers le doc.', 'Cut the address of the doc, then paste it on “The schedule”: the text becomes a link to the doc.'),
+        hint: os([o([['Shift', 'End'], ['Mod', 'X'], ['↑'], ['Shift', 'Mod', '→'], ['Mod', 'V']], t('Maj + Ctrl + → deux fois', 'Shift + Ctrl + → twice'))],
+          [o([['Shift', 'Mod', '→'], ['Mod', 'X'], ['↑'], ['Shift', 'Alt', '→'], ['Mod', 'V']], t('Maj + ⌥ + → deux fois', 'Shift + ⌥ + → twice'))]),
+        doc: [P([t('Le planning', 'The schedule')], t(' fixe les dates de livraison.', ' sets the delivery dates.')), P(docUrl(DOCS.planning.id))],
+        noRandom: true,
+        setup: cursorAtStartOf(docUrl(DOCS.planning.id)),
+        check: (ed) => inlines(ed, 'interlinkingLinkInline').some((l) => l.props.docId === DOCS.planning.id && l.props.label.trim() === t('Le planning', 'The schedule')) },
+      { text: t(`Copiez le lien vers le titre « ${W.decisions} » (clic offert sur ⋮⋮), puis collez-le à la fin du document.`, `Copy the link to the “${W.decisions}” heading (free click on ⋮⋮), then paste it at the end of the document.`),
+        hint: os([o([[t('clic ⋮⋮', 'click ⋮⋮')], [t('Copier le lien vers le bloc', 'Copy link to block')], ['Mod', 'End'], ['Mod', 'V']])],
+          [o([[t('clic ⋮⋮', 'click ⋮⋮')], [t('Copier le lien vers le bloc', 'Copy link to block')], ['Mod', '↓'], ['Mod', 'V']])]),
+        doc: [HH(2, W.decisions), LI(L.budgetOk), LI(t('Recrutement lancé en janvier', 'Recruitment starts in January')), P(t('Le détail des votes est dans la partie ', 'The details of the votes are in the part '))],
+        noRandom: true,
+        freeClicks: `.bn-side-menu [draggable="true"], .${LINK_TO_BLOCK_CLASS}`,
+        setup: cursorAtEndOf(t('Le détail', 'The details')),
+        check: (ed) => { const h = byText(ed, W.decisions); return !!h && inlines(ed, 'interlinkingLinkInline').some((l) => l.props.docId === DOCS.current.id && l.props.blockId === h.id); } },
+      { text: t('Avec la recherche, sélectionnez le 2e « budget » du document.', 'With the search, select the 2nd “budget” of the document.'),
+        hint: same([o([['Mod', 'F'], ['budget'], ['Enter'], ['Enter']], t('Entrée passe à l’occurrence suivante', 'Enter goes to the next match'))]),
+        doc: [
+          P(t('Le comité a examiné le budget de fonctionnement.', 'The committee reviewed the running budget.')),
+          P(t('Les recrutements sont prévus en janvier.', 'Hiring is planned for January.')),
+          P(t('Le budget d’investissement reste à arbitrer.', 'The capital budget is still to be decided.')),
+          P(t('Prochain point budget en mars.', 'Next budget review in March.')),
+        ],
+        setup: (ed) => setCursor(ed, firstStart(ed)),
+        check: (ed) => { const s = sel(ed), o2 = occurrences(ed, 'budget')[1]; return !!o2 && s.from === o2.from && s.to === o2.to; } },
+      { text: t('Le comité devient le COPIL : remplacez « comité » par « COPIL » dans tout le document.', 'The committee becomes the SteerCo: replace “committee” with “SteerCo” in the whole document.'),
+        hint: same([
+          o([['Mod', 'F'], [t('comité', 'committee')], ['Tab ×3'], ['Enter'], ['Tab ×2'], [t('COPIL', 'SteerCo')], ['Tab'], ['Enter']], t('Tout remplacer', 'Replace all')),
+          o([['Mod', 'F'], [t('comité', 'committee')], ['Tab ×3'], ['Enter'], ['Tab ×2'], [t('COPIL', 'SteerCo')], ['Enter']], t('une fois par occurrence', 'once per match')),
+        ]),
+        doc: [
+          H(1, t('Réunion du comité', 'Committee meeting')),
+          P(t('Le comité a validé le budget.', 'The committee approved the budget.')),
+          P(t('Le prochain comité aura lieu en mars.', 'The next committee meets in March.')),
+        ],
+        setup: (ed) => setCursor(ed, lastEnd(ed)),
+        check: (ed) => !occurrences(ed, t('comité', 'committee')).length && occurrences(ed, t('COPIL', 'SteerCo')).length >= 3 },
+      { text: t('Commentez « 12 000 euros » en mentionnant Camille, puis publiez (clic offert sur 💬).', 'Comment on “12,000 euros”, mentioning Camille, then post it (free click on 💬).'),
+        hint: os([o([['Shift', 'Mod', '→'], [t('clic 💬', 'click 💬')], ['@'], ['cam'], ['Enter'], ['Mod', 'Enter']], t('Maj + Ctrl + → jusqu’à « euros »', 'Shift + Ctrl + → up to “euros”'))],
+          [o([['Shift', 'Alt', '→'], [t('clic 💬', 'click 💬')], ['@'], ['cam'], ['Enter'], ['Mod', 'Enter']], t('Maj + ⌥ + → jusqu’à « euros »', 'Shift + ⌥ + → up to “euros”'))]),
+        comments: {}, noRandom: true,
+        doc: [P(t('Le budget prévu est de ', 'The planned budget is '), [t('12 000 euros', '12,000 euros')], t(' pour 2027.', ' for 2027.'))],
+        setup: cursorBefore(t('12 000 euros', '12,000 euros')),
+        check: (_ed, c) => [...c.store.getThreads().values()].some((th: any) => !th.deletedAt && th.comments[0]?.userId === ME
+          && (th.comments[0].body || []).some((b: any) => (b.content || []).some((x: any) => x.type === 'userMentionInline' && x.props.userId === 'camille'))) },
     ],
   },
 ];
