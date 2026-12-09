@@ -186,6 +186,50 @@ a.btn, .card a.btn { color: #2a1206; text-decoration: none; }
 .deck-slide img { max-width: 100%; height: auto; }
 .deck-bar { display: flex; gap: 24px; margin: 0; font-size: .85rem; color: #aea7ba; }
 
+/* Docs' mentions and links (custom-inline-content/Mention in Docs). */
+.mention-search { display: inline-flex; align-items: center; padding: 2px; border-radius: 3px; background: #eef1fd; color: var(--ink); }
+.mention-search input { border: 0; outline: 0; background: transparent; color: inherit; font: inherit; padding-left: 3px; width: 13em; }
+.mention-dropdown.mantine-Popover-dropdown { padding: 0; min-width: 300px; border: 1px solid #e1e3ef; border-radius: 8px; box-shadow: 0 0 6px rgba(0, 0, 145, .1); background: #fff; color: #1b1d36; overflow: hidden; }
+.mention-group-title { padding: 10px 12px 4px; font-size: .78rem; font-weight: 600; color: #62647d; }
+.mention-option { display: flex; align-items: center; gap: .8rem; padding: 8px 12px; font-size: .9rem; font-weight: 500; cursor: pointer; }
+.mention-option.active { background: #eef1fd; }
+.mention-option-icon { width: 24px; display: inline-flex; justify-content: center; color: #3d4fe0; }
+.mention-option-label { flex: 1; }
+.mention-option-enter { color: #9a9cb3; visibility: hidden; }
+.mention-option.active .mention-option-enter { visibility: visible; }
+.mention-emoji { font-size: 18px; }
+.mention-avatar { width: 18px; height: 18px; border-radius: 50%; vertical-align: -3px; margin-right: .2rem; }
+.mention-option .mention-avatar { width: 24px; height: 24px; margin: 0; }
+.mention-separator { border-top: 1px solid #e1e3ef; margin: 4px 0; }
+.mention-empty { margin: 12px; font-size: .85rem; color: #62647d; }
+.user-mention { font-weight: 500; border-radius: 4px; cursor: default; }
+.interlink { padding: .1rem 0; border-radius: 4px; cursor: pointer; }
+.interlink:hover { background: #eef1fd; box-shadow: -.25em 0 0 #eef1fd, .25em 0 0 #eef1fd; }
+.interlink-icon { display: inline-block; width: 1.25rem; text-align: center; color: #3d4fe0; }
+.interlink-icon.anchor { color: #9a9cb3; font-weight: 700; }
+.interlink-text { margin-left: 2px; font-weight: 500; text-decoration: underline; text-decoration-color: #c5c7d8; text-underline-offset: .2em; }
+.interlink-text.made-up { font-style: italic; }
+.menu-item-with-icon { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Docs' Find & Replace bar (doc-find-replace in Docs), over the top right of the page. */
+.find-replace { position: absolute; top: 6px; right: 10px; z-index: 5; width: 331px; background: #fff; color: #1b1d36; border: 1px solid #e1e3ef; border-radius: 8px; box-shadow: 0 2px 4px rgba(0, 0, 0, .05); font-size: .875rem; }
+.fr-row { display: flex; align-items: center; gap: 4px; height: 40px; padding: 4px 8px; }
+.fr-row input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; padding: 0 4px; }
+.fr-row input:focus-visible { box-shadow: 0 0 0 2px #3d4fe0; border-radius: 4px; }
+.fr-replace { background: #f5f4f9; border-top: 1px solid #e1e3ef; border-radius: 0 0 8px 8px; }
+.fr-counter { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .75rem; color: #62647d; }
+.fr-sep { width: 1px; height: 16px; background: #e1e3ef; margin: 0 2px; }
+.fr-btn { min-width: 26px; height: 26px; border: 0; border-radius: 4px; background: transparent; color: #1b1d36; font: inherit; cursor: pointer; }
+.fr-btn:hover:not(:disabled) { background: #eef1fd; }
+.fr-btn:disabled { opacity: .4; cursor: default; }
+.fr-btn:focus-visible { outline: 2px solid #3d4fe0; outline-offset: 1px; }
+.fr-toggle.on { background: #eef1fd; color: #3d4fe0; }
+.fr-text { padding: 0 8px; white-space: nowrap; font-size: .8rem; }
+.fr-primary { background: #3d4fe0; color: #fff; }
+.fr-primary:hover:not(:disabled) { background: #2f3fc0; }
+.sheet .bn-root .find-and-replace-result { border-radius: 2px; background: rgba(242, 184, 0, .35); }
+.sheet .bn-root .find-and-replace-result-current { background: #f2b800; }
+
 /* Effects */
 /* In front of the page content; the editor sheet stays in front of it. */
 #lava { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 300px; z-index: 2; pointer-events: none; }

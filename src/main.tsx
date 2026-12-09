@@ -15,6 +15,9 @@ import {
   DefaultReactSuggestionItem,
   FloatingComposerController,
   FloatingThreadController,
+  SideMenu,
+  SideMenuController,
+  SideMenuProps,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
   useCreateBlockNote,
@@ -25,6 +28,8 @@ import { createRoot } from 'react-dom/client';
 import { AboutModal } from './about';
 import { DocMenu, Presentation, slidesOf } from './present';
 import { CAMILLE, LocalThreadStore, ME, avatar } from './comments';
+import { docsDragHandleMenu, inlineContentSpecs, linkDocSlashItem, pasteHandler } from './docslinks';
+import { FIND_REPLACE_CLASS, FindReplace, findAndReplaceExtension } from './findreplace';
 import { Board, JoinForm, JoinModal, LeaderboardModal, Membership, ONLINE, join, leave, loadMembership, saveMembership, sendScore, updateProfile, useBoard } from './leaderboard';
 import { LEVELS, Level, Mission, Option, TRACKS, TrackId, isMac } from './levels';
 
@@ -53,6 +58,7 @@ const LEARNED: Record<string, string> = {
   d2: t('à déplacer les blocs d’un document Docs', 'to move the blocks of a Docs document around'),
   d3: t('à utiliser les commandes de Docs (menu /, tableaux, code)', 'to use the commands of Docs (the / menu, tables, code)'),
   d5: t('à monter une présentation dans Docs (diviseurs, colonnes, image)', 'to build a presentation in Docs (dividers, columns, images)'),
+  d6: t('à mentionner, lier, commenter et chercher-remplacer dans Docs', 'to mention, link, comment and find and replace in Docs'),
 };
 const SHARE_PITCH = t(
   `C’est « ${GAME_NAME} », un mini-jeu de 2 minutes pour apprendre les raccourcis clavier de Docs.`,
@@ -81,9 +87,11 @@ const TIERS = [
   { min: 0, emoji: '🐢', name: t('Mulot en formation', 'Mouse in training'), line: t('Rejouez un niveau : la deuxième partie va deux fois plus vite.', 'Replay a level: the second run goes twice as fast.') },
 ];
 
-// Mirrors the Docs editor: default BlockNote blocks plus columns, the dictionary of the page's language,
-// the same table options, and a / menu without headings 4 to 6.
-const schema = withMultiColumn(BlockNoteSchema.create());
+// Mirrors the Docs editor: default BlockNote blocks plus columns, Docs' mentions and links,
+// the dictionary of the page's language, the same table options, and a / menu
+// without headings 4 to 6 but with "Link a doc". Comments take mentions too.
+const schema = withMultiColumn(BlockNoteSchema.create({ inlineContentSpecs }));
+const commentSchema = BlockNoteSchema.create({ inlineContentSpecs });
 const TABLES = { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true };
 
 // ---------- Utils ----------
@@ -292,8 +300,8 @@ const DICTIONARY = LANG === 'en' ? { ...enDictionary, multi_column: multiColumnL
 // The game has no server: an uploaded image stays in the browser.
 const uploadFile = async (file: File) => URL.createObjectURL(file);
 
-type EditorProps = { mission: Mission; me: string; onDone: () => void; onSabotage: () => void; menuSlot: HTMLElement | null; onPresent: (slides: string[]) => void };
-function MissionEditor({ mission, me, onDone, onSabotage, menuSlot, onPresent }: EditorProps) {
+type EditorProps = { mission: Mission; me: string; onDone: () => void; onSabotage: () => void; menuSlot: HTMLElement | null; onPresent: (slides: string[]) => void; onToast: (msg: string) => void };
+function MissionEditor({ mission, me, onDone, onSabotage, menuSlot, onPresent, onToast }: EditorProps) {
   const store = useMemo(() => (mission.comments ? new LocalThreadStore() : null), [mission]);
   const editor = useCreateBlockNote({
     schema,
@@ -303,8 +311,11 @@ function MissionEditor({ mission, me, onDone, onSabotage, menuSlot, onPresent }:
     uploadFile,
     initialContent: mission.doc,
     domAttributes: { blockContent: { dir: 'auto' } },
+    pasteHandler,
+    _tiptapOptions: { extensions: [findAndReplaceExtension] },
     extensions: store ? [CommentsExtension({
       threadStore: store,
+      schema: commentSchema,
       resolveUsers: async (ids: string[]) => ids.map((uid) => (uid === CAMILLE
         ? { id: uid, username: 'Camille', avatarUrl: avatar('Camille', '#7a4fd6') }
         : { id: uid, username: me || t('Vous', 'You'), avatarUrl: avatar(me || t('V', 'Y'), '#3d4fe0') })),
@@ -379,16 +390,25 @@ function MissionEditor({ mission, me, onDone, onSabotage, menuSlot, onPresent }:
     const items = combineByGroup(getDefaultReactSlashMenuItems(editor).filter(
       (item) => !/^(toggle_)?heading_[4-6]$/.test((item as DefaultReactSuggestionItem & { key: string }).key),
     ), getMultiColumnSlashMenuItems(editor));
-    return filterSuggestionItems(items, query);
+    return filterSuggestionItems([...items, linkDocSlashItem(editor)], query);
   }, [editor]);
+  // Docs' block menu, with "Copy link to block". Kept stable: a new component would remount the menu.
+  const sideMenu = useMemo(() => {
+    const DragHandleMenu = docsDragHandleMenu(onToast);
+    return (props: SideMenuProps) => <SideMenu {...props} dragHandleMenu={DragHandleMenu} />;
+  }, [onToast]);
 
   return (
-    <BlockNoteView editor={editor} theme="light" slashMenu={false} comments={false} onChange={check} onSelectionChange={check}>
-      <SuggestionMenuController triggerCharacter="/" getItems={getItems} />
-      {mission.present && <DocMenu slot={menuSlot} onPresent={present} />}
-      {store && <FloatingComposerController />}
-      {store && <FloatingThreadController />}
-    </BlockNoteView>
+    <>
+      <BlockNoteView editor={editor} theme="light" slashMenu={false} sideMenu={false} comments={false} onChange={check} onSelectionChange={check}>
+        <SuggestionMenuController triggerCharacter="/" getItems={getItems} />
+        <SideMenuController sideMenu={sideMenu} />
+        {mission.present && <DocMenu slot={menuSlot} onPresent={present} />}
+        {store && <FloatingComposerController />}
+        {store && <FloatingThreadController />}
+      </BlockNoteView>
+      <FindReplace editor={editor} />
+    </>
   );
 }
 
@@ -535,7 +555,7 @@ const prevInTrack = (i: number) => (i > 0 && LEVELS[i - 1].track === LEVELS[i].t
 const isUnlocked = (results: Results, i: number) => prevInTrack(i) < 0 || !!resultOf(results, prevInTrack(i)) || !!resultOf(results, i);
 const trackLevels = (t: TrackId) => LEVELS.map((lv, i) => [lv, i] as [Level, number]).filter(([lv]) => lv.track === t);
 
-const EDITOR_POPUPS = '.bn-suggestion-menu, .bn-toolbar, .bn-thread, .mantine-Popover-dropdown, .mantine-Menu-dropdown, [role="dialog"], .doc-menu-list, dialog[open]';
+const EDITOR_POPUPS = `.bn-suggestion-menu, .bn-toolbar, .bn-thread, .mantine-Popover-dropdown, .mantine-Menu-dropdown, [role="dialog"], .doc-menu-list, dialog[open], .${FIND_REPLACE_CLASS}`;
 
 function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -616,7 +636,7 @@ function App() {
   const starsIn = (idx: number[]) => idx.reduce((s, i) => s + (resultOf(results, i)?.stars || 0), 0);
   const totalStars = starsIn(LEVELS.map((_, i) => i));
 
-  const showToast = (msg: string) => setToast({ msg, id: Date.now() });
+  const showToast = useCallback((msg: string) => setToast({ msg, id: Date.now() }), []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2200); return () => clearTimeout(t); }, [toast]);
 
   // Timer + hint visibility.
@@ -637,7 +657,7 @@ function App() {
   }, [screen, won, sabotaged, M]);
 
   // The mouse works, but every click costs 5 seconds, except the clicks
-  // Docs has no keyboard path for yet (opening or creating a comment).
+  // Docs has no keyboard path for yet (opening or creating a comment, the block menu).
   useEffect(() => {
     if (screen !== 'play') return;
     const lines = t(
@@ -648,7 +668,9 @@ function App() {
       if (e.pointerType !== 'mouse') return;
       const target = e.target as Element | null;
       if (target?.closest?.('.quit, .brand')) return;
-      if (currentMission.current?.comments && target?.closest?.(`.bn-thread-mark, [aria-label="${DICTIONARY.formatting_toolbar.comment.tooltip}"]`)) {
+      const m = currentMission.current;
+      if ((m?.comments && target?.closest?.(`.bn-thread-mark, [aria-label="${DICTIONARY.formatting_toolbar.comment.tooltip}"]`))
+        || (m?.freeClicks && target?.closest?.(m.freeClicks))) {
         showToast(t('🖱️ Clic offert : Docs n’a pas encore de raccourci pour ça.', '🖱️ Free click: Docs has no shortcut for this yet.'));
         return;
       }
@@ -1010,7 +1032,7 @@ function App() {
                 <span className="chrome-actions" ref={setMenuSlot} />
               </div>
               {screen === 'play' && M && (
-                <MissionEditor key={`${run.kind}-${level}-${mi}`} mission={M} me={name.trim()} onDone={onDone} onSabotage={onSabotage} menuSlot={menuSlot} onPresent={setDeck} />
+                <MissionEditor key={`${run.kind}-${level}-${mi}`} mission={M} me={name.trim()} onDone={onDone} onSabotage={onSabotage} menuSlot={menuSlot} onPresent={setDeck} onToast={showToast} />
               )}
               {screen !== 'play' && <div className="sheet-empty" />}
             </div>

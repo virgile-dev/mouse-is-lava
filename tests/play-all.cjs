@@ -67,6 +67,26 @@ let failed = false;
       console.log('   presentation:', slides); if (slides !== '1 / 3') failed = true;
       await press('Escape');
     },
+    'd6-0': async () => { await K.type('@'); await w(400); await K.type('cam'); await w(300); await press('Enter'); },
+    'd6-1': async () => { await K.type('@'); await w(400); await K.type('budget'); await w(300); await press('Enter'); },
+    'd6-2': async () => { await press('Shift+End'); await press('Control+x'); await press('ArrowUp'); await press('Shift+Control+ArrowRight', 2); await press('Control+v'); },
+    // The block menu has no keyboard path in Docs: its two clicks are free.
+    'd6-3': async () => {
+      await p.hover('[data-content-type="heading"]'); await w(300);
+      await p.click('.bn-side-menu [draggable="true"]'); await w(300);
+      await p.click('.link-to-block-item'); await w(300);
+      await press('Control+End'); await press('Control+v');
+    },
+    'd6-4': async () => { await press('Control+f'); await K.type('budget'); await w(400); await press('Enter'); await press('Enter'); },
+    'd6-5': async () => {
+      await press('Control+f'); await K.type(EN ? 'committee' : 'comité'); await w(400);
+      await press('Tab', 3); await press('Enter'); await press('Tab', 2); await K.type(EN ? 'SteerCo' : 'COPIL'); await press('Tab'); await press('Enter');
+    },
+    'd6-6': async () => {
+      await press('Shift+Control+ArrowRight', 3); await w(400);
+      await p.click('.bn-formatting-toolbar button[aria-label*="omment"]'); await w(500);
+      await K.type('@'); await w(400); await K.type('cam'); await w(300); await press('Enter'); await w(200); await press('Control+Enter');
+    },
   };
   const playRun = async (label) => {
     for (let guard = 0; guard < 12; guard++) {
@@ -82,7 +102,7 @@ let failed = false;
   };
   await K.press('Enter'); await w(2900); // start level 0 from the form? focus not in input → use digit
   if (!(await p.isVisible('.mission-text'))) { await K.press('1'); await w(2900); }
-  for (let lv = 1; lv <= 8; lv++) { await playRun('L' + lv); if (lv < 8) { await K.press('Enter'); await w(2900); } }
+  for (let lv = 1; lv <= 9; lv++) { await playRun('L' + lv); if (lv < 9) { await K.press('Enter'); await w(2900); } }
   console.log('lang:', await p.getAttribute('html', 'lang'), '| final button:', await p.isVisible(EN ? 'text=See my final badge' : 'text=Voir mon badge final'));
   await K.press('Enter'); await w(1200);
   console.log('final tier:', await p.textContent('.tier').catch(() => 'none'), await p.textContent('.big-time').catch(() => ''));
