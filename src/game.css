@@ -165,6 +165,27 @@ a.btn, .card a.btn { color: #2a1206; text-decoration: none; }
    1.8:1 against the page, with the text still at 9:1 on it. */
 .sheet [data-style-type="backgroundColor"][data-value="yellow"] { background-color: #f2b800; }
 
+/* The document's "…" menu, for the presentation mission. */
+.chrome-actions { flex: none; }
+.doc-menu { position: relative; }
+.doc-menu-btn { font: inherit; font-size: 1.1rem; line-height: 1; padding: 2px 10px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.doc-menu-btn:focus-visible, .doc-menu-list button:focus-visible { outline: 2px solid #3d4fe0; outline-offset: 2px; }
+.doc-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 160px; padding: 6px; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); }
+.doc-menu-list button { display: flex; gap: 8px; width: 100%; font: inherit; font-size: .95rem; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; }
+.doc-menu-list button:hover { background: #f3f1fa; }
+
+/* Presentation mode: one slide at a time, full screen. */
+.deck { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #141117; color: var(--ink); }
+.deck[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.deck:focus { outline: none; }
+.deck::backdrop { background: #141117; }
+.deck-slide { width: min(92vw, calc(82vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: auto; padding: 5% 6%; border-radius: 12px; background: var(--paper); font-size: clamp(.9rem, 1.6vw, 1.4rem); display: flex; flex-direction: column; justify-content: safe center; }
+.deck-slide h1, .deck-slide h2 { margin: 0; }
+.deck-slide .bn-block-column-list, .deck-slide [data-content-type="columnList"] { display: flex; gap: 6%; align-items: center; }
+.deck-slide [data-node-type="column"], .deck-slide .bn-block-column { flex: 1; min-width: 0; }
+.deck-slide img { max-width: 100%; height: auto; }
+.deck-bar { display: flex; gap: 24px; margin: 0; font-size: .85rem; color: #aea7ba; }
+
 /* Effects */
 /* In front of the page content; the editor sheet stays in front of it. */
 #lava { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 300px; z-index: 2; pointer-events: none; }

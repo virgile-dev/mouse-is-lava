@@ -51,6 +51,22 @@ let failed = false;
     'd3-3': async () => { await K.type(':tada'); await w(900); await press('Enter'); },
     'd3-4': async () => { await K.type(EN ? '/table' : '/tableau'); await w(400); await press('Enter'); },
     'd3-5': () => K.type('``` '),
+    'd5-0': () => K.type('---'),
+    'd5-1': async () => { await K.type(EN ? '/divider' : '/diviseur'); await w(400); await press('Enter'); },
+    'd5-2': async () => { await K.type(EN ? '/columns' : '/colonnes'); await w(400); await press('Enter'); },
+    'd5-3': async () => { await K.type('/image'); await w(400); await press('Enter'); },
+    'd5-4': () => K.type('## '),
+    'd5-5': async () => { await press('Enter'); await K.type(EN ? 'Launch in March' : 'Lancement en mars'); },
+    'd5-6': async () => { await K.type(':rocket'); await w(900); await press('Enter'); },
+    'd5-7': async () => { await press('Enter'); await K.type('---'); },
+    'd5-8': async () => { await press('Enter'); await press('ArrowUp'); await K.type('---'); },
+    // The presentation opens over the result: check it, then leave it with Escape.
+    'd5-9': async () => {
+      await press('Control+Alt+KeyP'); await w(900);
+      const slides = await p.textContent('.deck-bar span').catch(() => 'none');
+      console.log('   presentation:', slides); if (slides !== '1 / 3') failed = true;
+      await press('Escape');
+    },
   };
   const playRun = async (label) => {
     for (let guard = 0; guard < 12; guard++) {
@@ -66,7 +82,7 @@ let failed = false;
   };
   await K.press('Enter'); await w(2900); // start level 0 from the form? focus not in input → use digit
   if (!(await p.isVisible('.mission-text'))) { await K.press('1'); await w(2900); }
-  for (let lv = 1; lv <= 7; lv++) { await playRun('L' + lv); if (lv < 7) { await K.press('Enter'); await w(2900); } }
+  for (let lv = 1; lv <= 8; lv++) { await playRun('L' + lv); if (lv < 8) { await K.press('Enter'); await w(2900); } }
   console.log('lang:', await p.getAttribute('html', 'lang'), '| final button:', await p.isVisible(EN ? 'text=See my final badge' : 'text=Voir mon badge final'));
   await K.press('Enter'); await w(1200);
   console.log('final tier:', await p.textContent('.tier').catch(() => 'none'), await p.textContent('.big-time').catch(() => ''));

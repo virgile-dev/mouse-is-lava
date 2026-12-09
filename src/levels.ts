@@ -8,7 +8,7 @@ import { t } from './i18n';
 export type Ed = any;
 export type Combo = string[];
 export type Option = { seq: Combo[]; note?: string };
-export type Ctx = { sabotaged: boolean; store?: any };
+export type Ctx = { sabotaged: boolean; store?: any; presented?: boolean };
 export type Mission = {
   text: string | ((s: { sabotaged: boolean }) => string);
   hint: () => Option[];
@@ -20,6 +20,8 @@ export type Mission = {
   comments?: { seed?: { anchor: string; text: string } };
   /** Excluded from the random challenge (needs the clipboard or a timed event). */
   noRandom?: boolean;
+  /** Shows the document's "…" menu and listens for the presentation shortcut. */
+  present?: boolean;
 };
 export type TrackId = 'partout' | 'docs';
 export type Level = { id: string; track: TrackId; title: string; skills: string; emoji: string; par: number; missions: Mission[] };
@@ -89,6 +91,26 @@ const isType = (ed: Ed, text: string, type: string, props?: Record<string, unkno
   const b = byText(ed, text);
   return !!b && b.type === type && Object.entries(props || {}).every(([k, v]) => b.props?.[k] === v);
 };
+
+// ---------- Presentation level ----------
+const S = {
+  title: t('Bilan du trimestre', 'Quarterly review'),
+  titleDone: t('Bilan du trimestre 🚀', 'Quarterly review 🚀'),
+  figures: t('Chiffres clés', 'Key figures'),
+  b1: t('Budget tenu', 'Budget on track'),
+  b2: t('Trois recrutements', 'Three new hires'),
+  b3: t('Lancement en mars', 'Launch in March'),
+  thanks: t('Merci !', 'Thank you!'),
+};
+// A small bar chart, so the slides have a real image without a network call.
+const CHART_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" rx="14" fill="#f3f1fa"/><g fill="#3d4fe0"><rect x="40" y="110" width="44" height="60" rx="6"/><rect x="104" y="80" width="44" height="90" rx="6"/><rect x="168" y="56" width="44" height="114" rx="6"/></g><rect x="232" y="30" width="44" height="140" rx="6" fill="#ff7a1a"/><rect x="28" y="170" width="264" height="3" fill="#62647d"/></svg>`;
+const CHART = { type: 'image', props: { url: 'data:image/svg+xml,' + encodeURIComponent(CHART_SVG), previewWidth: 280 } };
+const DIVIDER = { type: 'divider' };
+const cols = (left: any[], right: any[]) => ({ type: 'columnList', children: [{ type: 'column', children: left }, { type: 'column', children: right }] });
+const bullets = [LI(S.b1), LI(S.b2), LI(S.b3)];
+const deck = [H(1, S.titleDone), DIVIDER, cols([CHART], [H(2, S.figures), ...bullets]), DIVIDER, P(S.thanks)];
+const onEmptyLine = (ed: Ed) => { const tb = textblocks(ed).find((x) => !x.text); if (tb) setCursor(ed, tb.start); };
+const typesOf = (ed: Ed) => topNonEmpty(ed).map((b: any) => b.type);
 
 // ---------- Levels ----------
 // The words the missions look for, in the language of the page.
@@ -319,6 +341,52 @@ export const LEVELS: Level[] = [
         hint: same([o([['```'], ['Space']]), o([['/'], ['code'], ['Enter']])]),
         doc: [P(t('Commande d’installation :', 'Install command:')), P('')], setup: (ed) => { const tb = textblocks(ed); setCursor(ed, tb[1].start); },
         check: (ed) => allBlocks(ed).some((b) => b.type === 'codeBlock') },
+    ],
+  },
+  // 'd5', not 'd4': d4 was the comments level, and old scores still carry that id.
+  {
+    id: 'd5', track: 'docs', title: t('Présenter', 'Present'), skills: t('Diviseurs, colonnes, image, puis le mode présentation', 'Dividers, columns, images, then presentation mode'), emoji: '🎬', par: 75,
+    missions: [
+      { text: t('Sur la ligne vide, insérez un diviseur avec trois tirets.', 'On the empty line, insert a divider with three dashes.'),
+        hint: same([o([['---']])]),
+        doc: [H(1, S.title), P(''), P(S.thanks)], setup: onEmptyLine,
+        check: (ed) => allBlocks(ed).some((b) => b.type === 'divider') },
+      { text: t('Sur la ligne vide, insérez un diviseur avec le menu /.', 'On the empty line, insert a divider with the / menu.'),
+        hint: same([o([['/'], [t('diviseur', 'divider')], ['Enter']])]),
+        doc: [H(2, S.figures), LI(S.b1), P(''), P(S.thanks)], setup: onEmptyLine,
+        check: (ed) => allBlocks(ed).some((b) => b.type === 'divider') },
+      { text: t('Sur la ligne vide, insérez deux colonnes.', 'On the empty line, insert two columns.'),
+        hint: same([o([['/'], [t('colonnes', 'columns')], ['Enter']])]),
+        doc: [H(1, S.title), P('')], setup: onEmptyLine,
+        check: (ed) => allBlocks(ed).some((b) => b.type === 'columnList' && b.children.length >= 2) },
+      { text: t('Dans la colonne de gauche, insérez une image.', 'In the left column, insert an image.'),
+        hint: same([o([['/'], ['image'], ['Enter']])]),
+        doc: [H(1, S.title), cols([P('')], [P(S.figures), LI(S.b1), LI(S.b2)])], setup: onEmptyLine,
+        check: (ed) => allBlocks(ed).some((b) => b.type === 'image') },
+      { text: t(`Transformez « ${S.figures} » en titre 2.`, `Turn “${S.figures}” into a heading 2.`),
+        hint: same([o([['##'], ['Space']]), o([['Mod', 'Alt', '2']])]),
+        doc: [H(1, S.title), cols([CHART], [P(S.figures), LI(S.b1), LI(S.b2)])], setup: cursorAtStartOf(S.figures),
+        check: (ed) => isType(ed, S.figures, 'heading', { level: 2 }) },
+      { text: t(`Ajoutez le point « ${S.b3} » à la fin de la liste.`, `Add “${S.b3}” at the end of the list.`),
+        hint: same([o([['Enter'], [S.b3]])]),
+        doc: [H(1, S.title), cols([CHART], [H(2, S.figures), LI(S.b1), LI(S.b2)])], setup: cursorAtEndOf(S.b2),
+        check: (ed) => isType(ed, S.b3, 'bulletListItem') },
+      { text: t('Ajoutez l’émoji 🚀 à la fin du titre.', 'Add the 🚀 emoji at the end of the title.'),
+        hint: same([o([[':rocket'], ['Enter']], t('le nom court de l’émoji, en anglais', 'the emoji’s short name'))]),
+        doc: [H(1, S.title), cols([CHART], [H(2, S.figures), ...bullets])], setup: cursorAtEndOf(S.title),
+        check: (ed) => textOf(ed.document[0]).includes('🚀') },
+      { text: t('Insérez un diviseur entre le titre et les colonnes.', 'Insert a divider between the title and the columns.'),
+        hint: same([o([['Enter'], ['---']])]),
+        doc: [H(1, S.titleDone), cols([CHART], [H(2, S.figures), ...bullets])], setup: cursorAtEndOf(S.titleDone),
+        check: (ed) => typesOf(ed).join() === 'heading,divider,columnList' },
+      { text: t(`Insérez un diviseur entre les colonnes et « ${S.thanks} ».`, `Insert a divider between the columns and “${S.thanks}”.`),
+        hint: same([o([['Enter'], ['↑'], ['---']])]),
+        doc: [H(1, S.titleDone), DIVIDER, cols([CHART], [H(2, S.figures), ...bullets]), P(S.thanks)], setup: cursorAtStartOf(S.thanks),
+        check: (ed) => typesOf(ed).join() === 'heading,divider,columnList,divider,paragraph' },
+      { text: t('Lancez la présentation.', 'Start the presentation.'),
+        hint: same([o([['Mod', 'Alt', 'P']]), o([['…'], [t('Présenter', 'Present')]], t('le menu en haut du document', 'the menu at the top of the document'))]),
+        doc: deck, setup: cursorAtEndOf(S.thanks), present: true, noRandom: true,
+        check: (_ed, ctx) => !!ctx.presented },
     ],
   },
 ];

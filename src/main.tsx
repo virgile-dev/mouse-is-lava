@@ -5,11 +5,12 @@ import docsLogo from './logo-docs-white.svg';
 import { track } from './analytics';
 import { LANG, plural, switchLang, t } from './i18n';
 
-import { BlockNoteSchema } from '@blocknote/core';
+import { BlockNoteSchema, combineByGroup } from '@blocknote/core';
 import { en as enDictionary, fr as frDictionary } from '@blocknote/core/locales';
 import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { BlockNoteView } from '@blocknote/mantine';
 import { CommentsExtension } from '@blocknote/core/comments';
+import { getMultiColumnSlashMenuItems, locales as multiColumnLocales, multiColumnDropCursor, withMultiColumn } from '@blocknote/xl-multi-column';
 import {
   DefaultReactSuggestionItem,
   FloatingComposerController,
@@ -22,12 +23,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { AboutModal } from './about';
+import { DocMenu, Presentation, slidesOf } from './present';
 import { CAMILLE, LocalThreadStore, ME, avatar } from './comments';
 import { Board, JoinForm, JoinModal, LeaderboardModal, Membership, ONLINE, join, leave, loadMembership, saveMembership, sendScore, updateProfile, useBoard } from './leaderboard';
 import { LEVELS, Level, Mission, Option, TRACKS, TrackId, isMac } from './levels';
 
 // ---------- Constants ----------
 const SHARE_URL = (window as any).__SHARE_URL__ || '';
+// Set by `npm run play -- <level> [mission]` only: start that level at once, at that mission.
+const DEV_START = (window as any).__PLAY__ as { level: string; mission: number } | undefined;
 const GAME_NAME = t('La souris, c’est de la lave', 'The mouse is lava');
 const PENALTY_MS = 5000;
 const HINT_DELAY = 4000;
@@ -48,6 +52,7 @@ const LEARNED: Record<string, string> = {
   d1: t('à structurer un document Docs (titres, listes, cases à cocher)', 'to structure a Docs document (headings, lists, checkboxes)'),
   d2: t('à déplacer les blocs d’un document Docs', 'to move the blocks of a Docs document around'),
   d3: t('à utiliser les commandes de Docs (menu /, tableaux, code)', 'to use the commands of Docs (the / menu, tables, code)'),
+  d5: t('à monter une présentation dans Docs (diviseurs, colonnes, image)', 'to build a presentation in Docs (dividers, columns, images)'),
 };
 const SHARE_PITCH = t(
   `C’est « ${GAME_NAME} », un mini-jeu de 2 minutes pour apprendre les raccourcis clavier de Docs.`,
@@ -76,9 +81,9 @@ const TIERS = [
   { min: 0, emoji: '🐢', name: t('Mulot en formation', 'Mouse in training'), line: t('Rejouez un niveau : la deuxième partie va deux fois plus vite.', 'Replay a level: the second run goes twice as fast.') },
 ];
 
-// Mirrors the Docs editor: default BlockNote blocks, the dictionary of the page's language,
+// Mirrors the Docs editor: default BlockNote blocks plus columns, the dictionary of the page's language,
 // the same table options, and a / menu without headings 4 to 6.
-const schema = BlockNoteSchema.create();
+const schema = withMultiColumn(BlockNoteSchema.create());
 const TABLES = { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true };
 
 // ---------- Utils ----------
@@ -276,20 +281,26 @@ function Lava({ level }: { level: number }) {
 // ---------- Mission editor (real BlockNote) ----------
 // The French dictionary advertises Mod+Shift+X for strikethrough, but the
 // actual Tiptap shortcut is Mod+Shift+S (the English one has it right).
-const DICTIONARY = LANG === 'en' ? enDictionary : {
+const DICTIONARY = LANG === 'en' ? { ...enDictionary, multi_column: multiColumnLocales.en } : {
   ...frDictionary,
+  multi_column: multiColumnLocales.fr,
   formatting_toolbar: {
     ...frDictionary.formatting_toolbar,
     strike: { ...frDictionary.formatting_toolbar.strike, secondary_tooltip: 'Mod+Shift+S' },
   },
 };
+// The game has no server: an uploaded image stays in the browser.
+const uploadFile = async (file: File) => URL.createObjectURL(file);
 
-function MissionEditor({ mission, me, onDone, onSabotage }: { mission: Mission; me: string; onDone: () => void; onSabotage: () => void }) {
+type EditorProps = { mission: Mission; me: string; onDone: () => void; onSabotage: () => void; menuSlot: HTMLElement | null; onPresent: (slides: string[]) => void };
+function MissionEditor({ mission, me, onDone, onSabotage, menuSlot, onPresent }: EditorProps) {
   const store = useMemo(() => (mission.comments ? new LocalThreadStore() : null), [mission]);
   const editor = useCreateBlockNote({
     schema,
     dictionary: DICTIONARY,
     tables: TABLES,
+    dropCursor: multiColumnDropCursor,
+    uploadFile,
     initialContent: mission.doc,
     domAttributes: { blockContent: { dir: 'auto' } },
     extensions: store ? [CommentsExtension({
@@ -302,13 +313,32 @@ function MissionEditor({ mission, me, onDone, onSabotage }: { mission: Mission; 
   const ready = useRef(false);
   const done = useRef(false);
   const sabotaged = useRef(false);
+  const presented = useRef(false);
 
   const check = useCallback(() => {
     if (!ready.current || done.current) return;
     try {
-      if (mission.check(editor, { sabotaged: sabotaged.current, store })) { done.current = true; onDone(); }
+      if (mission.check(editor, { sabotaged: sabotaged.current, store, presented: presented.current })) { done.current = true; onDone(); }
     } catch { /* editor mid-update */ }
   }, [editor, mission, onDone, store]);
+
+  // Presentation mode: Ctrl + Alt + P (Cmd + Option + P on a Mac) or the "…" menu.
+  const present = useCallback(() => {
+    if (presented.current) return;
+    presented.current = true;
+    onPresent(slidesOf(editor));
+    check();
+  }, [editor, onPresent, check]);
+  useEffect(() => {
+    if (!mission.present) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Alt Gr counts as Alt: on Linux and Windows the browser does not report it as Alt.
+      const alt = e.altKey || e.getModifierState('AltGraph');
+      if ((e.ctrlKey || e.metaKey) && alt && e.code === 'KeyP') { e.preventDefault(); e.stopPropagation(); present(); }
+    };
+    addEventListener('keydown', onKey, true);
+    return () => removeEventListener('keydown', onKey, true);
+  }, [mission, present]);
 
   useEffect(() => (store ? store.subscribe(() => setTimeout(check)) : undefined), [store, check]);
 
@@ -346,15 +376,16 @@ function MissionEditor({ mission, me, onDone, onSabotage }: { mission: Mission; 
   }, [editor, mission, onSabotage, store]);
 
   const getItems = useCallback(async (query: string) => {
-    const items = getDefaultReactSlashMenuItems(editor).filter(
+    const items = combineByGroup(getDefaultReactSlashMenuItems(editor).filter(
       (item) => !/^(toggle_)?heading_[4-6]$/.test((item as DefaultReactSuggestionItem & { key: string }).key),
-    );
+    ), getMultiColumnSlashMenuItems(editor));
     return filterSuggestionItems(items, query);
   }, [editor]);
 
   return (
     <BlockNoteView editor={editor} theme="light" slashMenu={false} comments={false} onChange={check} onSelectionChange={check}>
       <SuggestionMenuController triggerCharacter="/" getItems={getItems} />
+      {mission.present && <DocMenu slot={menuSlot} onPresent={present} />}
       {store && <FloatingComposerController />}
       {store && <FloatingThreadController />}
     </BlockNoteView>
@@ -504,7 +535,7 @@ const prevInTrack = (i: number) => (i > 0 && LEVELS[i - 1].track === LEVELS[i].t
 const isUnlocked = (results: Results, i: number) => prevInTrack(i) < 0 || !!resultOf(results, prevInTrack(i)) || !!resultOf(results, i);
 const trackLevels = (t: TrackId) => LEVELS.map((lv, i) => [lv, i] as [Level, number]).filter(([lv]) => lv.track === t);
 
-const EDITOR_POPUPS = '.bn-suggestion-menu, .bn-toolbar, .bn-thread, .mantine-Popover-dropdown, .mantine-Menu-dropdown, [role="dialog"]';
+const EDITOR_POPUPS = '.bn-suggestion-menu, .bn-toolbar, .bn-thread, .mantine-Popover-dropdown, .mantine-Menu-dropdown, [role="dialog"], .doc-menu-list, dialog[open]';
 
 function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -534,6 +565,8 @@ function App() {
   // The modal after the first finished level: asking, then the ranking once joined.
   const [modal, setModal] = useState<'ask' | 'joined' | null>(null);
   const [about, setAbout] = useState(false);
+  const [deck, setDeck] = useState<string[] | null>(null); // the slides shown by the presentation mission
+  const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   const [boardOpen, setBoardOpen] = useState(false); // the leaderboard modal, from the header
   const openBoard = () => { track('leaderboard_opened'); setJoinOpen(false); setBoardOpen(true); void board.refresh(); };
   const board = useBoard(ONLINE, profile);
@@ -633,13 +666,16 @@ function App() {
     return () => removeEventListener('pointerdown', onDown, true);
   }, [screen]);
 
-  const start = (next: Run) => {
-    if (next.kind === 'level' && !isUnlocked(results, next.level) && !(defi && defi.level === next.level)) {
+  // A test run (npm run play) may skip the lock and start mid-level; its result is not saved.
+  const testRun = useRef(false);
+  const start = (next: Run, from = 0, test = false) => {
+    testRun.current = test;
+    if (!test && next.kind === 'level' && !isUnlocked(results, next.level) && !(defi && defi.level === next.level)) {
       showToast(t(`🔒 Terminez d’abord le niveau ${prevInTrack(next.level) + 1}.`, `🔒 Finish level ${prevInTrack(next.level) + 1} first.`)); return;
     }
     if (next.kind === 'random') setPicked(randomMissions(results));
     track('game_started', { mode: next.kind, level_id: next.kind === 'level' ? LEVELS[next.level].id : null, from_challenge: !!defi });
-    setRun(next); setMi(0); setClicks(0); clicksRef.current = 0; missionClicks.current = 0; hinted.current = false; log.current = [];
+    setRun(next); setMi(from); setClicks(0); clicksRef.current = 0; missionClicks.current = 0; hinted.current = false; log.current = [];
     penalty.current = 0; setWon(false); setSabotaged(false); setBadge(null); setModal(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
     setScreen('countdown');
@@ -651,7 +687,9 @@ function App() {
   const finish = useCallback(() => {
     const ms = performance.now() - t0.current + penalty.current;
     const c = clicksRef.current;
-    if (run.kind === 'level') {
+    if (testRun.current) {
+      setLast({ ms, clicks: c, stars: run.kind === 'level' ? starsFor(ms, c, LEVELS[run.level].par) : 0, best: false, log: log.current });
+    } else if (run.kind === 'level') {
       const stars = starsFor(ms, c, LEVELS[run.level].par);
       const id = LEVELS[run.level].id;
       const old = results[id];
@@ -692,9 +730,13 @@ function App() {
     timers.current.forEach(clearTimeout); timers.current = [];
     setWon(false); setSabotaged(false); setModal(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
-    setScreen('home');
+    setDeck(null); setScreen('home');
   };
   const onSabotage = useCallback(() => { setSabotaged(true); missionStart.current = performance.now(); showToast(t('🐈 Le chat a marché sur le clavier !', '🐈 The cat walked on the keyboard!')); }, []);
+  useEffect(() => {
+    const i = DEV_START ? levelIndex(DEV_START.level) : -1;
+    if (i >= 0) start({ kind: 'level', level: i }, Math.min(Math.max(DEV_START!.mission, 0), LEVELS[i].missions.length - 1), true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Badges.
   useEffect(() => {
@@ -965,9 +1007,10 @@ function App() {
             <div className={`sheet${shake ? ' shake' : ''}`}>
               <div className="chrome">
                 <span className="crumbs">{t('Mes documents › Compte rendu du comité', 'My documents › Committee minutes')}</span>
+                <span className="chrome-actions" ref={setMenuSlot} />
               </div>
               {screen === 'play' && M && (
-                <MissionEditor key={`${run.kind}-${level}-${mi}`} mission={M} me={name.trim()} onDone={onDone} onSabotage={onSabotage} />
+                <MissionEditor key={`${run.kind}-${level}-${mi}`} mission={M} me={name.trim()} onDone={onDone} onSabotage={onSabotage} menuSlot={menuSlot} onPresent={setDeck} />
               )}
               {screen !== 'play' && <div className="sheet-empty" />}
             </div>
@@ -976,6 +1019,8 @@ function App() {
       )}
 
       {screen === 'countdown' && <div className="overlay"><div className="count">{count}</div></div>}
+      {/* The result's first action could not take the focus under the presentation: give it back on close. */}
+      {deck && <Presentation slides={deck} onClose={() => { setDeck(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('.overlay .card .row .btn')?.focus()); }} />}
 
       {screen === 'result' && last && (
         <div className="overlay">
@@ -1025,7 +1070,7 @@ function App() {
       {about && <AboutModal onClose={() => setAbout(false)} />}
       {boardOpen && <LeaderboardModal onClose={() => { setBoardOpen(false); setJoinOpen(false); }}>{leaderboardBody(true)}</LeaderboardModal>}
 
-      {screen === 'result' && modal && (
+      {screen === 'result' && modal && !deck && (
         <JoinModal
           joined={modal === 'joined'} name={profile?.nom || ''} total={LEVELS.length}
           board={<Board {...board} total={LEVELS.length} />}
