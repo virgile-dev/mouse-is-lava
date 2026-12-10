@@ -69,20 +69,21 @@ let failed = false;
     },
     'd6-0': async () => { await K.type('@'); await w(400); await K.type('cam'); await w(300); await press('Enter'); },
     'd6-1': async () => { await K.type('@'); await w(400); await K.type('budget'); await w(300); await press('Enter'); },
-    'd6-2': async () => { await press('Shift+End'); await press('Control+x'); await press('ArrowUp'); await press('Shift+Control+ArrowRight', 2); await press('Control+v'); },
+    'd6-2': async () => { await K.type('/children'); await w(400); await press('Enter'); },
+    'd6-3': async () => { await press('Shift+End'); await press('Control+x'); await press('ArrowUp'); await press('Shift+Control+ArrowRight', 2); await press('Control+v'); },
     // The block menu has no keyboard path in Docs: its two clicks are free.
-    'd6-3': async () => {
+    'd6-4': async () => {
       await p.hover('[data-content-type="heading"]'); await w(300);
       await p.click('.bn-side-menu [draggable="true"]'); await w(300);
       await p.click('.link-to-block-item'); await w(300);
       await press('Control+End'); await press('Control+v');
     },
-    'd6-4': async () => { await press('Control+f'); await K.type('budget'); await w(400); await press('Enter'); await press('Enter'); },
-    'd6-5': async () => {
+    'd6-5': async () => { await press('Control+f'); await K.type('budget'); await w(400); await press('Enter'); await press('Enter'); },
+    'd6-6': async () => {
       await press('Control+f'); await K.type(EN ? 'committee' : 'comité'); await w(400);
       await press('Tab', 3); await press('Enter'); await press('Tab', 2); await K.type(EN ? 'SteerCo' : 'COPIL'); await press('Tab'); await press('Enter');
     },
-    'd6-6': async () => {
+    'd6-7': async () => {
       await press('Shift+Control+ArrowRight', 3); await w(400);
       await p.click('.bn-formatting-toolbar button[aria-label*="omment"]'); await w(500);
       await K.type('@'); await w(400); await K.type('cam'); await w(300); await press('Enter'); await w(200); await press('Control+Enter');
