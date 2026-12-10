@@ -21,7 +21,7 @@ export type Profile = { joueur: string; nom: string; email: string };
 /** null: not asked yet; 'out': said no; otherwise the player's profile. */
 export type Membership = Profile | 'out' | null;
 type Score = { niveau: string; ms: number; etoiles: number; clics: number };
-export type Player = { id: string; nom: string; levels: number; stars: number; ms: number };
+export type Player = { id: string; nom: string; levels: number; stars: number; ms: number; done?: string[] };
 
 export function loadMembership(): Membership {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
@@ -94,8 +94,8 @@ export function useBoard(enabled: boolean, me: Profile | null) {
       const { scores } = (await res.json()) as { scores: { id: string; nom: string; niveau: string; ms: number; etoiles: number }[] };
       const by = new Map<string, Player>();
       for (const s of scores) {
-        const p = by.get(s.id) || { id: s.id, nom: s.nom, levels: 0, stars: 0, ms: 0 };
-        p.levels += 1; p.stars += s.etoiles; p.ms += s.ms;
+        const p = by.get(s.id) || { id: s.id, nom: s.nom, levels: 0, stars: 0, ms: 0, done: [] };
+        p.done!.push(s.niveau); p.levels += 1; p.stars += s.etoiles; p.ms += s.ms;
         by.set(s.id, p);
       }
       const ranked = [...by.values()].sort((a, b) => b.levels - a.levels || a.ms - b.ms);

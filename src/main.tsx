@@ -593,12 +593,27 @@ function App() {
   const setMembership = (m: Membership) => { saveMembership(m); setMember(m); };
   const localScores = (r: Results) => Object.entries(r).map(([niveau, x]) => ({ niveau, ms: Math.round(x.ms), etoiles: x.stars, clics: x.clicks }));
   const onJoin = async (nom: string, email: string) => {
+    if (!profile) synced.current = true; // joining sends every local score
     const p = profile ? await updateProfile(profile, nom, email) : await join(nom, email, localScores(results));
     if (!profile) track('leaderboard_joined', { with_email: !!email.trim() });
     setMembership(p); setJoinOpen(false);
     if (modal === 'ask') setModal('joined');
     void board.refresh();
   };
+  // Scores that never reached the leaderboard (network down, level the function
+  // did not know yet) are sent again, once per visit.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (synced.current || !profile || !board.myId || board.stale || !board.players) return;
+    synced.current = true;
+    const done = board.players.find((p) => p.id === board.myId)?.done || [];
+    const missing = localScores(results).filter((s) => LEVELS.some((l) => l.id === s.niveau) && !done.includes(s.niveau));
+    if (!missing.length) return;
+    void (async () => {
+      for (const s of missing) await sendScore(profile, s);
+      await board.refresh();
+    })();
+  }, [profile, board.myId, board.stale, board.players]); // eslint-disable-line react-hooks/exhaustive-deps
   const onLeave = async () => {
     if (!profile || !confirm(t('Quitter le classement ? Votre pseudo, vos temps et votre e-mail seront supprimés du classement.', 'Leave the leaderboard? Your nickname, your times and your email will be removed from it.'))) return;
     try { await leave(profile); } catch { showToast(t('Le classement ne répond pas. Réessayez dans un moment.', 'The leaderboard is not responding. Try again in a moment.')); return; }
