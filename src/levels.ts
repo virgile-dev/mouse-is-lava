@@ -409,7 +409,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'd6', track: 'docs', title: t('Mentionner et relier', 'Mention and link'), skills: t('Mentionner quelqu’un, lier un doc ou un bloc, chercher et remplacer, commenter', 'Mention someone, link a doc or a block, find and replace, comment'), emoji: '🔗', par: 90,
+    id: 'd6', track: 'docs', title: t('Mentionner et relier', 'Mention and link'), skills: t('Mentionner quelqu’un, lier un doc, ses sous-docs ou un bloc, chercher et remplacer, commenter', 'Mention someone, link a doc, its sub-docs or a block, find and replace, comment'), emoji: '🔗', par: 95,
     missions: [
       { text: t('Mentionnez Camille à la fin de la phrase.', 'Mention Camille at the end of the sentence.'),
         hint: same([o([['@'], ['cam'], ['Enter']])]),
@@ -419,6 +419,10 @@ export const LEVELS: Level[] = [
         hint: same([o([['@'], ['budget'], ['Enter']]), o([['/'], [t('lier', 'link')], ['Enter'], ['budget'], ['Enter']])]),
         doc: [P(t('Les chiffres détaillés sont dans ', 'The detailed figures are in '))], setup: cursorAtEndOf(t('Les chiffres', 'The detailed')),
         check: (ed) => inlines(ed, 'interlinkingLinkInline').some((l) => l.props.docId === DOCS.budget.id) },
+      { text: t('Sur la ligne vide, insérez les liens vers tous les sous-docs d’un coup.', 'On the empty line, insert the links to all the sub-docs at once.'),
+        hint: same([o([['/'], ['children'], ['Enter']])]),
+        doc: [P(t('Les documents du comité :', 'The committee’s documents:')), P('')], setup: (ed) => { const tb = textblocks(ed); setCursor(ed, tb[1].start); },
+        check: (ed) => allBlocks(ed).some((b) => b.type === 'docChildren') },
       { text: t('Coupez l’adresse du doc, puis collez-la sur « Le planning » : le texte devient un lien vers le doc.', 'Cut the address of the doc, then paste it on “The schedule”: the text becomes a link to the doc.'),
         hint: os([o([['Shift', 'End'], ['Mod', 'X'], ['↑'], ['Shift', 'Mod', '→'], ['Mod', 'V']], t('Maj + Ctrl + → deux fois', 'Shift + Ctrl + → twice'))],
           [o([['Shift', 'Mod', '→'], ['Mod', 'X'], ['↑'], ['Shift', 'Alt', '→'], ['Mod', 'V']], t('Maj + ⌥ + → deux fois', 'Shift + ⌥ + → twice'))]),

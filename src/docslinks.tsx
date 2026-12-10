@@ -6,14 +6,16 @@
 //   `interlinkingLinkInline`;
 // - a bare doc address pasted becomes an interlink, labelled with the text it
 //   was pasted on, and pointing to a block when the address ends with #<block id>;
-// - the block menu (⋮⋮) has "Copy link to block".
+// - the block menu (⋮⋮) has "Copy link to block";
+// - "/children" inserts a block listing links to all the sub-docs.
 // The people and the docs are a fixed list: nothing is fetched.
-import { createExtension, defaultInlineContentSpecs } from '@blocknote/core';
-import { SideMenuExtension } from '@blocknote/core/extensions';
+import { createExtension, defaultBlockSpecs, defaultInlineContentSpecs } from '@blocknote/core';
+import { SideMenuExtension, insertOrUpdateBlockForSlashMenu } from '@blocknote/core/extensions';
 import {
   BlockColorsItem,
   DragHandleMenu,
   RemoveBlockItem,
+  createReactBlockSpec,
   createReactInlineContentSpec,
   useBlockNoteEditor,
   useComponentsContext,
@@ -46,6 +48,8 @@ export const DOCS = {
   onboarding: { id: '7e6d5c4b-3a29-4f18-8e07-d6c5b4a39281', title: t('Accueil des nouveaux arrivants', 'Onboarding new staff') },
 };
 const DOC_LIST = Object.values(DOCS);
+/** The sub-docs of the current doc, listed by "/children". */
+const SUB_DOCS = [DOCS.budget, DOCS.planning, DOCS.charter];
 export const docUrl = (docId: string, blockId?: string) => `${DOCS_ORIGIN}/docs/${docId}/${blockId ? `#${blockId}` : ''}`;
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -310,6 +314,35 @@ export const linkDocSlashItem = (editor: Ed) => ({
   group: t('Liens', 'Links'),
   icon: <LinkDocIcon />,
   onItemClick: () => editor.insertInlineContent([{ type: 'mentionSearchInline', props: { trigger: '/' } }]),
+});
+
+// ---------- / menu: "Sub-docs", found with "/children" ----------
+const DocChildrenBlock = createReactBlockSpec(
+  { type: 'docChildren', propSchema: {}, content: 'none' } as const,
+  {
+    render: ({ editor }: any) => (
+      <ul className="doc-children" role="list" aria-label={t('Sous-documents', 'Sub-docs')} contentEditable={false}>
+        {SUB_DOCS.map((d) => <li key={d.id}><InterlinkingLink docId={d.id} blockId="" label="" editor={editor} /></li>)}
+      </ul>
+    ),
+  },
+);
+/** The blocks of the doc: the default ones, and the list of sub-docs. */
+export const blockSpecs = { ...defaultBlockSpecs, docChildren: DocChildrenBlock() };
+
+const SubDocsIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+    <path d="M2 3h5v4H2zM11 3h5v4h-5zM11 11h5v4h-5zM7 5h4M9 5v8h2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+  </svg>
+);
+export const subDocsSlashItem = (editor: Ed) => ({
+  key: 'doc-children',
+  title: t('Sous-documents', 'Sub-docs'),
+  subtext: t('Lister les sous-documents de ce document', 'List the sub-docs of this doc'),
+  aliases: ['children', 'sub-docs', 'subdocs', 'sub-pages', 'subpages'],
+  group: t('Liens', 'Links'),
+  icon: <SubDocsIcon />,
+  onItemClick: () => { insertOrUpdateBlockForSlashMenu(editor, { type: 'docChildren' }); },
 });
 
 // ---------- Pasting a doc address ----------

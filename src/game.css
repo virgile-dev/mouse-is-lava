@@ -206,6 +206,7 @@ a.btn, .card a.btn { color: #2a1206; text-decoration: none; }
 .interlink { padding: .1rem 0; border-radius: 4px; cursor: pointer; }
 .interlink:hover { background: #eef1fd; box-shadow: -.25em 0 0 #eef1fd, .25em 0 0 #eef1fd; }
 .interlink-icon { display: inline-block; width: 1.25rem; text-align: center; color: #3d4fe0; }
+.doc-children { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .interlink-icon.anchor { color: #9a9cb3; font-weight: 700; }
 .interlink-text { margin-left: 2px; font-weight: 500; text-decoration: underline; text-decoration-color: #c5c7d8; text-underline-offset: .2em; }
 .interlink-text.made-up { font-style: italic; }

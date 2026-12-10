@@ -28,7 +28,7 @@ import { createRoot } from 'react-dom/client';
 import { AboutModal } from './about';
 import { DocMenu, Presentation, slidesOf } from './present';
 import { CAMILLE, LocalThreadStore, ME, avatar } from './comments';
-import { docsDragHandleMenu, inlineContentSpecs, linkDocSlashItem, pasteHandler } from './docslinks';
+import { blockSpecs, docsDragHandleMenu, inlineContentSpecs, linkDocSlashItem, pasteHandler, subDocsSlashItem } from './docslinks';
 import { FIND_REPLACE_CLASS, FindReplace, findAndReplaceExtension } from './findreplace';
 import { Board, JoinForm, JoinModal, LeaderboardModal, Membership, ONLINE, join, leave, loadMembership, saveMembership, sendScore, updateProfile, useBoard } from './leaderboard';
 import { LEVELS, Level, Mission, Option, TRACKS, TrackId, isMac } from './levels';
@@ -89,8 +89,8 @@ const TIERS = [
 
 // Mirrors the Docs editor: default BlockNote blocks plus columns, Docs' mentions and links,
 // the dictionary of the page's language, the same table options, and a / menu
-// without headings 4 to 6 but with "Link a doc". Comments take mentions too.
-const schema = withMultiColumn(BlockNoteSchema.create({ inlineContentSpecs }));
+// without headings 4 to 6 but with "Link a doc" and "Sub-docs". Comments take mentions too.
+const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs, inlineContentSpecs }));
 const commentSchema = BlockNoteSchema.create({ inlineContentSpecs });
 const TABLES = { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true };
 
@@ -390,7 +390,7 @@ function MissionEditor({ mission, me, onDone, onSabotage, menuSlot, onPresent, o
     const items = combineByGroup(getDefaultReactSlashMenuItems(editor).filter(
       (item) => !/^(toggle_)?heading_[4-6]$/.test((item as DefaultReactSuggestionItem & { key: string }).key),
     ), getMultiColumnSlashMenuItems(editor));
-    return filterSuggestionItems([...items, linkDocSlashItem(editor)], query);
+    return filterSuggestionItems([...items, linkDocSlashItem(editor), subDocsSlashItem(editor)], query);
   }, [editor]);
   // Docs' block menu, with "Copy link to block". Kept stable: a new component would remount the menu.
   const sideMenu = useMemo(() => {
