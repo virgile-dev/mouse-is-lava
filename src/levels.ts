@@ -89,6 +89,11 @@ const cursorAtStartOf = (needle: string) => (ed: Ed) => { const f = find(ed, nee
 const cursorAtEndOf = (needle: string) => (ed: Ed) => { const f = find(ed, needle); if (f) setCursor(ed, f.tb.end); };
 const cursorBefore = (needle: string) => (ed: Ed) => { const f = find(ed, needle); if (f) setCursor(ed, f.from); };
 const cursorAfter = (needle: string) => (ed: Ed) => { const f = find(ed, needle); if (f) setCursor(ed, f.to); };
+const select = (needle: string) => (ed: Ed) => {
+  const f = find(ed, needle); if (!f) return;
+  const v = ed.prosemirrorView;
+  v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, f.from, f.to)));
+};
 const blockText = (ed: Ed, start: string) => textOf(allBlocks(ed).find((b) => textOf(b).startsWith(start)));
 const hasStyle = (ed: Ed, word: string, style: string) =>
   allBlocks(ed).some((b) => Array.isArray(b.content) && b.content.some((c: any) => (c.text || '').includes(word) && c.styles?.[style]));
@@ -420,19 +425,18 @@ export const LEVELS: Level[] = [
         doc: [P(t('Les chiffres détaillés sont dans ', 'The detailed figures are in '))], setup: cursorAtEndOf(t('Les chiffres', 'The detailed')),
         check: (ed) => inlines(ed, 'interlinkingLinkInline').some((l) => l.props.docId === DOCS.budget.id) },
       { text: t('Sur la ligne vide, insérez les liens vers tous les sous-docs d’un coup.', 'On the empty line, insert the links to all the sub-docs at once.'),
-        hint: same([o([['/'], ['children'], ['Enter']])]),
+        hint: same([o([['/'], [t('sous-documents', 'children')], ['Enter']])]),
         doc: [P(t('Les documents du comité :', 'The committee’s documents:')), P('')], setup: (ed) => { const tb = textblocks(ed); setCursor(ed, tb[1].start); },
         check: (ed) => allBlocks(ed).some((b) => b.type === 'docChildren') },
       { text: t('Coupez l’adresse du doc, puis collez-la sur « Le planning » : le texte devient un lien vers le doc.', 'Cut the address of the doc, then paste it on “The schedule”: the text becomes a link to the doc.'),
-        hint: os([o([['Shift', 'End'], ['Mod', 'X'], ['↑'], ['Shift', 'Mod', '→'], ['Mod', 'V']], t('Maj + Ctrl + → deux fois', 'Shift + Ctrl + → twice'))],
-          [o([['Shift', 'Mod', '→'], ['Mod', 'X'], ['↑'], ['Shift', 'Alt', '→'], ['Mod', 'V']], t('Maj + ⌥ + → deux fois', 'Shift + ⌥ + → twice'))]),
+        hint: same([o([['Mod', 'A'], ['Mod', 'X'], [t('sélectionnez « Le planning »', 'select “The schedule”')], ['Mod', 'V']], t('Ctrl + X coupe le lien', 'Ctrl + X cuts the link'))]),
         doc: [P([t('Le planning', 'The schedule')], t(' fixe les dates de livraison.', ' sets the delivery dates.')), P(docUrl(DOCS.planning.id))],
         noRandom: true,
         setup: cursorAtStartOf(docUrl(DOCS.planning.id)),
         check: (ed) => inlines(ed, 'interlinkingLinkInline').some((l) => l.props.docId === DOCS.planning.id && l.props.label.trim() === t('Le planning', 'The schedule')) },
       { text: t(`Copiez le lien vers le titre « ${W.decisions} » (clic offert sur ⋮⋮), puis collez-le à la fin du document.`, `Copy the link to the “${W.decisions}” heading (free click on ⋮⋮), then paste it at the end of the document.`),
-        hint: os([o([[t('clic ⋮⋮', 'click ⋮⋮')], [t('Copier le lien vers le bloc', 'Copy link to block')], ['Mod', 'End'], ['Mod', 'V']])],
-          [o([[t('clic ⋮⋮', 'click ⋮⋮')], [t('Copier le lien vers le bloc', 'Copy link to block')], ['Mod', '↓'], ['Mod', 'V']])]),
+        hint: os([o([[t(`survolez « ${W.decisions} »`, `hover “${W.decisions}”`)], [t('clic ⋮⋮', 'click ⋮⋮')], [t('clic « Copier le lien vers le bloc »', 'click “Copy link to block”')], ['Mod', 'End'], ['Mod', 'V']], t('Ctrl + Fin va en bas du document', 'Ctrl + End goes to the end of the document'))],
+          [o([[t(`survolez « ${W.decisions} »`, `hover “${W.decisions}”`)], [t('clic ⋮⋮', 'click ⋮⋮')], [t('clic « Copier le lien vers le bloc »', 'click “Copy link to block”')], ['Mod', '↓'], ['Mod', 'V']], t('⌘ + ↓ va en bas du document', '⌘ + ↓ goes to the end of the document'))]),
         doc: [HH(2, W.decisions), LI(L.budgetOk), LI(t('Recrutement lancé en janvier', 'Recruitment starts in January')), P(t('Le détail des votes est dans la partie ', 'The details of the votes are in the part '))],
         noRandom: true,
         freeClicks: `.bn-side-menu [draggable="true"], .${LINK_TO_BLOCK_CLASS}`,
@@ -448,11 +452,9 @@ export const LEVELS: Level[] = [
         ],
         setup: (ed) => setCursor(ed, firstStart(ed)),
         check: (ed) => { const s = sel(ed), o2 = occurrences(ed, 'budget')[1]; return !!o2 && s.from === o2.from && s.to === o2.to; } },
-      { text: t('Le comité devient le COPIL : remplacez « comité » par « COPIL » dans tout le document.', 'The committee becomes the SteerCo: replace “committee” with “SteerCo” in the whole document.'),
-        hint: same([
-          o([['Mod', 'F'], [t('comité', 'committee')], ['Tab ×3'], ['Enter'], ['Tab ×2'], [t('COPIL', 'SteerCo')], ['Tab'], ['Enter']], t('Tout remplacer', 'Replace all')),
-          o([['Mod', 'F'], [t('comité', 'committee')], ['Tab ×3'], ['Enter'], ['Tab ×2'], [t('COPIL', 'SteerCo')], ['Enter']], t('une fois par occurrence', 'once per match')),
-        ]),
+      { text: t('Le comité devient le COPIL : remplacez « comité » par « COPIL » dans tout le document (3 clics offerts).', 'The committee becomes the SteerCo: replace “committee” with “SteerCo” in the whole document (3 free clicks).'),
+        hint: same([o([['Mod', 'F'], [t('comité', 'committee')], [t('clic ⇄', 'click ⇄')], [t('clic « Remplacer par »', 'click “Replace with”')], [t('COPIL', 'SteerCo')], [t('clic « Tout remplacer »', 'click “Replace all”')]])]),
+        freeClicks: '.fr-toggle, .fr-replace input, .fr-replace .fr-text:not(.fr-primary)',
         doc: [
           H(1, t('Réunion du comité', 'Committee meeting')),
           P(t('Le comité a validé le budget.', 'The committee approved the budget.')),
@@ -460,12 +462,11 @@ export const LEVELS: Level[] = [
         ],
         setup: (ed) => setCursor(ed, lastEnd(ed)),
         check: (ed) => !occurrences(ed, t('comité', 'committee')).length && occurrences(ed, t('COPIL', 'SteerCo')).length >= 3 },
-      { text: t('Commentez « 12 000 euros » en mentionnant Camille, puis publiez (clic offert sur 💬).', 'Comment on “12,000 euros”, mentioning Camille, then post it (free click on 💬).'),
-        hint: os([o([['Shift', 'Mod', '→'], [t('clic 💬', 'click 💬')], ['@'], ['cam'], ['Enter'], ['Mod', 'Enter']], t('Maj + Ctrl + → jusqu’à « euros »', 'Shift + Ctrl + → up to “euros”'))],
-          [o([['Shift', 'Alt', '→'], [t('clic 💬', 'click 💬')], ['@'], ['cam'], ['Enter'], ['Mod', 'Enter']], t('Maj + ⌥ + → jusqu’à « euros »', 'Shift + ⌥ + → up to “euros”'))]),
+      { text: t('Ajoutez un commentaire qui mentionne Camille sur le texte sélectionné, puis publiez (clic offert sur 💬).', 'Add a comment mentioning Camille on the selected text, then post it (free click on 💬).'),
+        hint: same([o([[t('clic 💬', 'click 💬')], ['@'], ['cam'], ['Enter'], ['Mod', 'Enter']])]),
         comments: {}, noRandom: true,
         doc: [P(t('Le budget prévu est de ', 'The planned budget is '), [t('12 000 euros', '12,000 euros')], t(' pour 2027.', ' for 2027.'))],
-        setup: cursorBefore(t('12 000 euros', '12,000 euros')),
+        setup: select(t('12 000 euros', '12,000 euros')),
         check: (_ed, c) => [...c.store.getThreads().values()].some((th: any) => !th.deletedAt && th.comments[0]?.userId === ME
           && (th.comments[0].body || []).some((b: any) => (b.content || []).some((x: any) => x.type === 'userMentionInline' && x.props.userId === 'camille'))) },
     ],
