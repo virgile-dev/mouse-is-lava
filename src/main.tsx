@@ -41,12 +41,19 @@ const GAME_NAME = t('La souris, c’est de la lave', 'The mouse is lava');
 const PENALTY_MS = 5000;
 const HINT_DELAY = 4000;
 const DOCS_URL = t('https://docs.numerique.gouv.fr/docs/335e43b5-9e16-4798-a0b4-912e44c7135e/', 'https://github.com/suitenumerique/docs');
-const LIST_URL = 'https://docs.numerique.gouv.fr/docs/f6bd1ef8-68ed-4561-9331-c56f9ce157ee/';
+const LIST_URL = t('https://docs.numerique.gouv.fr/docs/f6bd1ef8-68ed-4561-9331-c56f9ce157ee/', 'https://docs.numerique.gouv.fr/docs/1ad7524d-0540-483a-b980-7ea01a3fbe76/');
 const LABEL: Record<string, string> = {
   Mod: isMac ? '⌘' : 'Ctrl', Alt: isMac ? '⌥' : 'Alt', Shift: isMac ? '⇧' : t('Maj', 'Shift'),
   Enter: t('Entrée', 'Enter'), Space: t('Espace', 'Space'), Home: t('Début', 'Home'), End: t('Fin', 'End'), Tab: 'Tab ⇥',
   Escape: t('Échap', 'Esc'),
 };
+// A taste of the shortcuts on the home page, before the full list.
+const WARM_UP: { keys: string[]; does: string }[] = [
+  { keys: [isMac ? 'Alt' : 'Mod', '→'], does: t('Sauter un mot', 'Jump one word') },
+  { keys: ['Mod', 'B'], does: t('Mettre en gras', 'Make it bold') },
+  { keys: ['#', 'Space'], does: t('Créer un titre', 'Start a heading') },
+  { keys: ['/'], does: t('Tout insérer', 'Insert anything') },
+];
 const TOTAL_STARS = LEVELS.length * 3;
 // The share messages: what the player just learned, what the game is, and a dare to the colleague.
 const LEARNED: Record<string, string> = {
@@ -78,6 +85,11 @@ const FINAL_BADGE = t('Voir mon badge final', 'See my final badge');
 const ALL_LEVELS = t('Tous les niveaux', 'All levels');
 const STARS = t('étoiles', 'stars');
 const SCORES_LOCAL = t('Vos scores restent dans ce navigateur tant que vous ne rejoignez pas le classement.', 'Your scores stay in this browser until you join the leaderboard.');
+// The kept score is the one with the most stars, then the shortest time (see finish, and better() in api/handler.js).
+const REPLAY_WHY = t(
+  'Seul votre meilleur score est gardé : les étoiles d’abord, puis le temps. C’est en répétant que les raccourcis deviennent des réflexes, et mieux les maîtriser, c’est grimper au classement.',
+  'Only your best score is kept: stars first, then time. Repetition turns shortcuts into reflexes, and the better you know them, the higher you climb on the leaderboard.',
+);
 const QUIT_TITLE = t('Quitter (Échap)', 'Quit (Esc)');
 const QUIT_LABEL = t('Quitter et revenir à l’accueil', 'Quit and go back to the home page');
 const TIERS = [
@@ -715,7 +727,8 @@ function App() {
     setRun(next); setMi(from); setClicks(0); clicksRef.current = 0; missionClicks.current = 0; hinted.current = false; log.current = [];
     penalty.current = 0; setWon(false); setSabotaged(false); setBadge(null); setModal(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
-    setScreen('countdown');
+    setCount('3'); setScreen('countdown');
+    scrollTo(0, 0); // started from a card lower on the page: the mission must be in view
     const steps = ['3', '2', '1', t('Go !', 'Go!')];
     steps.forEach((s, i) => later(() => setCount(s), i * 600));
     later(() => { t0.current = performance.now(); missionStart.current = t0.current; setScreen('play'); }, steps.length * 600);
@@ -965,6 +978,26 @@ function App() {
           </p>
           </div>
 
+          <section className="prep" aria-labelledby="prep-title">
+            <div className="prep-head">
+              <div>
+                <h2 id="prep-title">{t('Échauffez-vous avant de jouer', 'Warm up before you play')}</h2>
+                <p>{t('Quatre raccourcis pour commencer, tous les autres dans le document.', 'Four shortcuts to get started, all the others in the document.')}</p>
+              </div>
+              <a className="btn ghost" href={LIST_URL} target="_blank" rel="noopener" onClick={() => track('shortcuts_doc_opened')}>
+                {t('Voir tous les raccourcis', 'See all the shortcuts')} <span aria-hidden="true">↗</span><span className="sr-only">{t(' (nouvel onglet)', ' (new tab)')}</span>
+              </a>
+            </div>
+            <ul className="prep-keys">
+              {WARM_UP.map((w) => (
+                <li key={w.does}>
+                  <span className="prep-combo">{w.keys.map((k) => <kbd key={k}>{LABEL[k] || k}</kbd>)}</span>
+                  <span>{w.does}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
           <button type="button" className="daily" onClick={() => start({ kind: 'random' })}>
             <span className="daily-main">
               <span className="lvl-n">{RANDOM}<kbd>A</kbd></span>
@@ -975,6 +1008,10 @@ function App() {
               {randomBest ? (<><span className="grid" role="img" aria-label={squaresLabel(randomBest.grid)}>{randomBest.grid}</span><span className="lvl-r">{t('Record :', 'Best:')} {fmt(randomBest.ms)}</span></>) : <span className="grid dim" aria-hidden="true">⬜⬜⬜⬜⬜⬜⬜</span>}
             </span>
           </button>
+
+          {Object.keys(results).length > 0 && (
+            <p className="replay-why"><span aria-hidden="true">↻</span><span><b>{t('Rejouez les niveaux terminés.', 'Replay the levels you finished.')}</b> {REPLAY_WHY}</span></p>
+          )}
 
           {TRACKS.map((tr) => {
             const lvls = trackLevels(tr.id);
@@ -998,6 +1035,8 @@ function App() {
                           <span className="stars" role="img" aria-label={starsLabel(r?.stars || 0)}>{starStr(r?.stars || 0)}</span>
                           <span>{r ? fmt(r.ms) : `${lv.missions.length} missions`}</span>
                         </span>
+                        {/* The whole card is the button: this only makes the replay visible. */}
+                        {r && <span className="lvl-replay"><span aria-hidden="true">↻ </span>{t('Rejouer', 'Play again')}</span>}
                       </button>
                     );
                   })}
@@ -1026,7 +1065,7 @@ function App() {
               <li><b aria-hidden="true">🔒</b>{t('Dans chaque parcours, un niveau débloque le suivant. Les deux parcours sont ouverts dès le départ, et un lien de défi ouvre directement son niveau.', 'In each track, a level unlocks the next one. Both tracks are open from the start, and a challenge link opens its level directly.')}</li>
             </ul>
             {allDone && <button className="btn" type="button" onClick={() => setScreen('final')}>{FINAL_BADGE}</button>}
-            <p className="small">{t('Éditeur BlockNote 0.57, celui de Docs.', 'The BlockNote 0.57 editor, the one in Docs.')} {profile ? t('Vos meilleurs temps sont envoyés au classement.', 'Your best times are sent to the leaderboard.') : SCORES_LOCAL}{' '}<a href={LIST_URL} target="_blank" rel="noopener">{t('La liste complète des raccourcis', 'The full list of shortcuts')}</a>{LANG === 'en' && ' (in French)'}</p>
+            <p className="small">{t('Éditeur BlockNote 0.57, celui de Docs.', 'The BlockNote 0.57 editor, the one in Docs.')} {profile ? t('Vos meilleurs temps sont envoyés au classement.', 'Your best times are sent to the leaderboard.') : SCORES_LOCAL}</p>
           </section>
         </main>
       )}
@@ -1050,12 +1089,13 @@ function App() {
                 <MissionEditor key={`${run.kind}-${level}-${mi}`} mission={M} me={name.trim()} onDone={onDone} onSabotage={onSabotage} menuSlot={menuSlot} onPresent={setDeck} onToast={showToast} />
               )}
               {screen !== 'play' && <div className="sheet-empty" />}
+              {/* Over the editor only: the mission stays readable. */}
+              {screen === 'countdown' && <div className="countdown"><div className="count">{count}</div></div>}
             </div>
           </section>
         </main>
       )}
 
-      {screen === 'countdown' && <div className="overlay"><div className="count">{count}</div></div>}
       {/* The result's first action could not take the focus under the presentation: give it back on close. */}
       {deck && <Presentation slides={deck} onClose={() => { setDeck(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('.overlay .card .row .btn')?.focus()); }} />}
 
@@ -1076,7 +1116,8 @@ function App() {
                   {last.clicks ? `${clicksText(last.clicks)} (+${last.clicks * 5} s).` : t('Aucun clic de souris.', 'No mouse click.')}{' '}
                   {t('Temps de référence :', 'Reference time:')} {fmtShort(parMs)}.{' '}
                   {last.best ? t('Nouveau record personnel.', 'New personal best.')
-                    : run.kind === 'random' && randomBest ? t(`Votre record : ${fmt(randomBest.ms)}.`, `Your best: ${fmt(randomBest.ms)}.`) : ''}
+                    : run.kind === 'random' && randomBest ? t(`Votre record : ${fmt(randomBest.ms)}.`, `Your best: ${fmt(randomBest.ms)}.`)
+                      : run.kind === 'level' && resultOf(results, run.level) ? t(`Votre meilleur score reste ${starStr(resultOf(results, run.level).stars)} en ${fmt(resultOf(results, run.level).ms)}.`, `Your best score is still ${starStr(resultOf(results, run.level).stars)} in ${fmt(resultOf(results, run.level).ms)}.`) : ''}
                 </p>
                 {defi && ((run.kind === 'level' && defi.level === run.level)) && <p className="small">{vsDefi(last.ms)}</p>}
                 <CopyBadge badge={badge?.canvas || null} />
@@ -1090,6 +1131,7 @@ function App() {
               <button className="btn ghost" type="button" autoFocus={run.kind === 'level' && after(run.level) < 0 && !allDone} onClick={() => start(run)}>{t('Rejouer', 'Play again')} <kbd>R</kbd></button>
               {run.kind === 'level' && <button className="btn ghost" type="button" onClick={() => setScreen('home')}>{ALL_LEVELS} <kbd>{LABEL.Escape}</kbd></button>}
             </div>
+            {run.kind === 'level' && <p className="small">{REPLAY_WHY}</p>}
             <ShareText text={resultShare()} />
             <div className="card-section">
               <p className="eyebrow">{t('Les raccourcis de la partie', 'The shortcuts of this game')}</p>
