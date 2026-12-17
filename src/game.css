@@ -136,6 +136,23 @@ a.btn, .card a.btn { color: #2a1206; text-decoration: none; }
 .lvl-t { font-family: var(--f-display); font-weight: 800; font-size: 1.4rem; line-height: 1.1; }
 .lvl-s { color: var(--fg-2); font-size: .9rem; flex: 1; }
 .lvl-r { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--f-mono); font-size: .85rem; color: var(--ash); font-variant-numeric: tabular-nums; }
+.lvl-replay { margin-top: 6px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; text-align: center; font-weight: 700; font-size: .9rem; transition: background .15s, color .15s; }
+.level:hover .lvl-replay, .level:focus-visible .lvl-replay { background: var(--lava-1); border-color: var(--lava-1); color: #2a1206; }
+.replay-why { display: flex; gap: 10px; margin: 0; color: var(--fg-2); font-size: .95rem; }
+.replay-why > span:first-child { color: var(--lava-1); font-weight: 700; }
+.replay-why b { color: var(--fg); }
+
+/* The shortcuts document, offered before playing. */
+.prep { display: flex; flex-direction: column; gap: 16px; }
+.prep-head { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.prep h2 { font-family: var(--f-display); font-weight: 800; font-size: 1.6rem; margin: 0 0 4px; }
+.prep p { margin: 0; color: var(--ash); font-size: .88rem; }
+.prep-keys { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.prep-keys li { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 12px 18px; border-radius: 14px; background: var(--basalt-2); color: var(--fg-2); font-size: .95rem; text-align: center; }
+.prep-combo { display: flex; gap: 8px; }
+.prep-combo kbd { font-size: 1.25rem; min-width: 2.3em; height: 2.3em; padding: 0 .6em; border-radius: 10px; border-bottom-width: 6px; }
+@media (max-width: 860px) { .prep-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .prep-keys li { padding: 18px 8px 14px; } .prep-combo { gap: 5px; } .prep-combo kbd { font-size: 1rem; } }
 .stars { color: var(--lava-1); letter-spacing: .1em; font-size: 1.05rem; }
 .howto { display: flex; flex-direction: column; gap: 12px; }
 .rules { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -161,6 +178,8 @@ a.btn, .card a.btn { color: #2a1206; text-decoration: none; }
 .sheet .bn-container { padding-block: 24px 40px; }
 .sheet .bn-editor { background: transparent; font-size: 1.05rem; }
 .sheet-empty { min-height: 260px; }
+/* The 3, 2, 1 covers the editor, not the mission above it. */
+.countdown { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; border-radius: inherit; background: color-mix(in srgb, var(--basalt) 90%, transparent); }
 /* The targets of a mission. BlockNote's pale yellow (#fbf3db) is barely visible on white: a deeper yellow,
    1.8:1 against the page, with the text still at 9:1 on it. */
 .sheet [data-style-type="backgroundColor"][data-value="yellow"] { background-color: #f2b800; }
@@ -254,7 +273,7 @@ a.btn, .card a.btn { color: #2a1206; text-decoration: none; }
 .card { position: relative; }
 .card-quit { position: absolute; top: 16px; right: 16px; }
 .card.final { margin-inline: auto; }
-.count { font-family: var(--f-display); font-weight: 800; font-size: clamp(6rem, 24vw, 12rem); line-height: 1; margin: auto; color: var(--lava-1); text-shadow: 0 0 60px var(--lava-2); }
+.count { font-family: var(--f-display); font-weight: 800; font-size: clamp(5rem, 20vw, 10rem); line-height: 1; color: var(--lava-1); text-shadow: 0 0 60px var(--lava-2); }
 .end-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .badge-img { width: 100%; aspect-ratio: 1200 / 630; max-width: 100%; border-radius: 12px; display: block; box-shadow: 0 20px 50px -20px rgba(255, 122, 26, .5); }
 .ph-badge { background: var(--basalt); }
