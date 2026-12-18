@@ -1000,17 +1000,9 @@ function App() {
           </div>
 
           <section className="prep" aria-labelledby="prep-title">
-            <div className="prep-head">
-              <div>
-                <h2 id="prep-title">{t('Échauffez-vous avant de jouer', 'Warm up before you play')}</h2>
-                <p>{t('Des raccourcis propres à Docs : deux simples, deux plus avancés. Tous les autres sont dans le document.', 'Shortcuts specific to Docs: two simple ones, two more advanced. All the others are in the document.')}</p>
-              </div>
-              <div className="row">
-                <button className="btn ghost" type="button" onClick={() => setWarmUp((n) => n + 1)}><span aria-hidden="true">↻</span> {t('4 autres raccourcis', '4 more shortcuts')}</button>
-                <a className="btn ghost" href={LIST_URL} target="_blank" rel="noopener" onClick={() => track('shortcuts_doc_opened')}>
-                  {t('Voir tous les raccourcis', 'See all the shortcuts')} <span aria-hidden="true">↗</span><span className="sr-only">{t(' (nouvel onglet)', ' (new tab)')}</span>
-                </a>
-              </div>
+            <div>
+              <h2 id="prep-title">{t('Échauffez-vous avant de jouer', 'Warm up before you play')}</h2>
+              <p>{t('Des raccourcis propres à Docs : deux simples, deux plus avancés.', 'Shortcuts specific to Docs: two simple ones, two more advanced.')}</p>
             </div>
             <ul className="prep-keys" aria-live="polite">
               {warmUpSet(warmUp).map((w) => (
@@ -1020,6 +1012,12 @@ function App() {
                 </li>
               ))}
             </ul>
+            <div className="row">
+              <button className="btn ghost" type="button" onClick={() => setWarmUp((n) => n + 1)}><span aria-hidden="true">↻</span> {t('4 autres raccourcis', '4 more shortcuts')}</button>
+              <a className="btn ghost" href={LIST_URL} target="_blank" rel="noopener" onClick={() => track('shortcuts_doc_opened')}>
+                {t('Voir tous les raccourcis', 'See all the shortcuts')} <span aria-hidden="true">↗</span><span className="sr-only">{t(' (nouvel onglet)', ' (new tab)')}</span>
+              </a>
+            </div>
           </section>
 
           <button type="button" className="daily" onClick={() => start({ kind: 'random' })}>
