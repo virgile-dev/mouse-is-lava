@@ -47,12 +47,32 @@ const LABEL: Record<string, string> = {
   Enter: t('Entrée', 'Enter'), Space: t('Espace', 'Space'), Home: t('Début', 'Home'), End: t('Fin', 'End'), Tab: 'Tab ⇥',
   Escape: t('Échap', 'Esc'),
 };
-// A taste of the shortcuts on the home page, before the full list.
-const WARM_UP: { keys: string[]; does: string }[] = [
-  { keys: [isMac ? 'Alt' : 'Mod', '→'], does: t('Sauter un mot', 'Jump one word') },
-  { keys: ['Mod', 'B'], does: t('Mettre en gras', 'Make it bold') },
+// A taste of the shortcuts of Docs on the home page, before the full list: each set of four
+// mixes two simple ones and two advanced ones, drawn in a new order at every visit.
+type WarmUp = { keys: string[]; does: string };
+const WARM_SIMPLE: WarmUp[] = [
+  { keys: ['/'], does: t('Ouvrir le menu des commandes', 'Open the command menu') },
+  { keys: ['@'], does: t('Mentionner quelqu’un ou lier un doc', 'Mention someone or link a doc') },
   { keys: ['#', 'Space'], does: t('Créer un titre', 'Start a heading') },
-  { keys: ['/'], does: t('Tout insérer', 'Insert anything') },
+  { keys: ['-', 'Space'], does: t('Commencer une liste à puces', 'Start a bulleted list') },
+  { keys: [':'], does: t('Insérer un émoji, par son nom en anglais', 'Insert an emoji, by its name') },
+  { keys: ['---'], does: t('Insérer un diviseur', 'Insert a divider') },
+];
+const WARM_ADVANCED: WarmUp[] = [
+  { keys: ['Mod', 'Shift', '↓'], does: t('Descendre un bloc', 'Move a block down') },
+  { keys: ['Mod', 'Alt', 'P'], does: t('Lancer la présentation', 'Start the presentation') },
+  { keys: ['Mod', 'Alt', '1'], does: t('Transformer la ligne en titre 1', 'Turn the line into a heading 1') },
+  { keys: ['Mod', 'Shift', '9'], does: t('Transformer la ligne en case à cocher', 'Turn the line into a checkbox') },
+  { keys: ['Mod', 'Shift', 'S'], does: t('Barrer le texte', 'Strike through the text') },
+  { keys: ['Mod', 'E'], does: t('Formater en code', 'Format as code') },
+  { keys: ['Mod', 'F'], does: t('Chercher dans le doc', 'Search the doc') },
+];
+const shuffled = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const WARM_ORDER = { simple: shuffled(WARM_SIMPLE), advanced: shuffled(WARM_ADVANCED) };
+/** The n-th set of four: two simple shortcuts, then two advanced ones, going round each list. */
+const warmUpSet = (n: number) => [
+  ...[0, 1].map((i) => WARM_ORDER.simple[(n * 2 + i) % WARM_ORDER.simple.length]),
+  ...[0, 1].map((i) => WARM_ORDER.advanced[(n * 2 + i) % WARM_ORDER.advanced.length]),
 ];
 const TOTAL_STARS = LEVELS.length * 3;
 // The share messages: what the player just learned, what the game is, and a dare to the colleague.
@@ -597,6 +617,7 @@ function App() {
   // The modal after the first finished level: asking, then the ranking once joined.
   const [modal, setModal] = useState<'ask' | 'joined' | null>(null);
   const [about, setAbout] = useState(false);
+  const [warmUp, setWarmUp] = useState(0); // which set of warm-up shortcuts is shown
   const [deck, setDeck] = useState<string[] | null>(null); // the slides shown by the presentation mission
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   const [boardOpen, setBoardOpen] = useState(false); // the leaderboard modal, from the header
@@ -979,23 +1000,24 @@ function App() {
           </div>
 
           <section className="prep" aria-labelledby="prep-title">
-            <div className="prep-head">
-              <div>
-                <h2 id="prep-title">{t('Échauffez-vous avant de jouer', 'Warm up before you play')}</h2>
-                <p>{t('Quatre raccourcis pour commencer, tous les autres dans le document.', 'Four shortcuts to get started, all the others in the document.')}</p>
-              </div>
-              <a className="btn ghost" href={LIST_URL} target="_blank" rel="noopener" onClick={() => track('shortcuts_doc_opened')}>
-                {t('Voir tous les raccourcis', 'See all the shortcuts')} <span aria-hidden="true">↗</span><span className="sr-only">{t(' (nouvel onglet)', ' (new tab)')}</span>
-              </a>
+            <div>
+              <h2 id="prep-title">{t('Échauffez-vous avant de jouer', 'Warm up before you play')}</h2>
+              <p>{t('Des raccourcis propres à Docs : deux simples, deux plus avancés.', 'Shortcuts specific to Docs: two simple ones, two more advanced.')}</p>
             </div>
-            <ul className="prep-keys">
-              {WARM_UP.map((w) => (
+            <ul className="prep-keys" aria-live="polite">
+              {warmUpSet(warmUp).map((w) => (
                 <li key={w.does}>
                   <span className="prep-combo">{w.keys.map((k) => <kbd key={k}>{LABEL[k] || k}</kbd>)}</span>
                   <span>{w.does}</span>
                 </li>
               ))}
             </ul>
+            <div className="row">
+              <button className="btn ghost" type="button" onClick={() => setWarmUp((n) => n + 1)}><span aria-hidden="true">↻</span> {t('4 autres raccourcis', '4 more shortcuts')}</button>
+              <a className="btn ghost" href={LIST_URL} target="_blank" rel="noopener" onClick={() => track('shortcuts_doc_opened')}>
+                {t('Voir tous les raccourcis', 'See all the shortcuts')} <span aria-hidden="true">↗</span><span className="sr-only">{t(' (nouvel onglet)', ' (new tab)')}</span>
+              </a>
+            </div>
           </section>
 
           <button type="button" className="daily" onClick={() => start({ kind: 'random' })}>
