@@ -47,12 +47,12 @@ const LABEL: Record<string, string> = {
   Enter: t('Entrée', 'Enter'), Space: t('Espace', 'Space'), Home: t('Début', 'Home'), End: t('Fin', 'End'), Tab: 'Tab ⇥',
   Escape: t('Échap', 'Esc'),
 };
-// A taste of the shortcuts on the home page, before the full list.
+// A taste of the shortcuts of Docs on the home page, from the simplest to the most advanced, before the full list.
 const WARM_UP: { keys: string[]; does: string }[] = [
-  { keys: [isMac ? 'Alt' : 'Mod', '→'], does: t('Sauter un mot', 'Jump one word') },
-  { keys: ['Mod', 'B'], does: t('Mettre en gras', 'Make it bold') },
-  { keys: ['#', 'Space'], does: t('Créer un titre', 'Start a heading') },
-  { keys: ['/'], does: t('Tout insérer', 'Insert anything') },
+  { keys: ['/'], does: t('Ouvrir le menu des commandes', 'Open the command menu') },
+  { keys: ['@'], does: t('Mentionner quelqu’un ou lier un doc', 'Mention someone or link a doc') },
+  { keys: ['Mod', 'Shift', '↓'], does: t('Descendre un bloc', 'Move a block down') },
+  { keys: ['Mod', 'Alt', 'P'], does: t('Lancer la présentation', 'Start the presentation') },
 ];
 const TOTAL_STARS = LEVELS.length * 3;
 // The share messages: what the player just learned, what the game is, and a dare to the colleague.
@@ -982,7 +982,7 @@ function App() {
             <div className="prep-head">
               <div>
                 <h2 id="prep-title">{t('Échauffez-vous avant de jouer', 'Warm up before you play')}</h2>
-                <p>{t('Quatre raccourcis pour commencer, tous les autres dans le document.', 'Four shortcuts to get started, all the others in the document.')}</p>
+                <p>{t('Quatre raccourcis propres à Docs, du plus simple au plus avancé. Tous les autres sont dans le document.', 'Four shortcuts specific to Docs, from the simplest to the most advanced. All the others are in the document.')}</p>
               </div>
               <a className="btn ghost" href={LIST_URL} target="_blank" rel="noopener" onClick={() => track('shortcuts_doc_opened')}>
                 {t('Voir tous les raccourcis', 'See all the shortcuts')} <span aria-hidden="true">↗</span><span className="sr-only">{t(' (nouvel onglet)', ' (new tab)')}</span>
